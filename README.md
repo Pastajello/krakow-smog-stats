@@ -32,9 +32,16 @@ web/index.html          gotowa strona
 
 ## Codzienny bot (GitHub Actions)
 
-`.github/workflows/update.yml` uruchamia się codziennie o 04:30 UTC (05:30 czasu zimowego, 06:30 letniego), a także ręcznie z zakładki **Actions** i po każdym pushu do `main`. Bot:
+`.github/workflows/update.yml` działa w dwóch trybach:
 
-1. pobiera od nowa bieżący rok z GIOŚ (w styczniu także poprzedni) i najnowsze pliki IMGW,
+| Tryb | Kiedy | Co pobiera | Czas |
+|---|---|---|---|
+| `daily` | codziennie 04:30 UTC (05:30 zimą, 06:30 latem), po każdym pushu do `main` | GIOŚ: nowe godziny od ostatniej zapisanej, z zakładką 3 dób na spóźnione pomiary. IMGW: tylko miesiące opublikowane od ostatniego pobrania | ~20 s |
+| `full` | 1. dnia miesiąca 03:00 UTC | GIOŚ i IMGW: bieżący i poprzedni rok od nowa, żeby złapać poprawki | ~5 min |
+
+Oba tryby można też uruchomić ręcznie: **Actions → Aktualizacja danych → Run workflow**. Za każdym razem bot:
+
+1. pobiera dane w wybranym trybie,
 2. przelicza zestawienia do wczoraj (pełne doby) i buduje stronę,
 3. commituje zmiany w `data/` i `web/`, jeśli pojawiły się nowe dane,
 4. publikuje `web/index.html` na GitHub Pages.
@@ -68,7 +75,7 @@ python3 scripts/aggregate.py
 python3 scripts/build_page.py
 ```
 
-`fetch_gios.py` pobiera brakujące lata oraz bieżący rok; `--refresh 2024 2025` pobiera wskazane lata od nowa (przydatne po rocznej weryfikacji danych przez GIOŚ). `aggregate.py` przyjmuje `--last RRRR-MM-DD` (ostatni pełny dzień); domyślnie bierze wczorajszy dzień.
+Skrypty pobierające domyślnie działają w trybie `daily`. `--mode full` pobiera od nowa bieżący i poprzedni rok oraz lata, których brakuje. `fetch_gios.py --mode full --refresh 2023 2024` pobiera od nowa wskazane lata, co przydaje się po rocznej weryfikacji danych przez GIOŚ. `aggregate.py` przyjmuje `--last RRRR-MM-DD` (ostatni pełny dzień); domyślnie bierze wczorajszy dzień.
 
 ## Metoda
 

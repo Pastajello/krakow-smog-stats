@@ -1,9 +1,16 @@
-name: Codzienna aktualizacja danych
+name: Aktualizacja danych
 
 on:
   schedule:
-    - cron: '30 4 * * *'   # codziennie 04:30 UTC (05:30 czasu zimowego, 06:30 letniego)
-  workflow_dispatch:        # ręczne uruchomienie z zakładki Actions
+    - cron: '30 4 * * *'   # codziennie 04:30 UTC: dopisanie nowych godzin pomiarów
+    - cron: '0 3 1 * *'    # 1. dnia miesiąca 03:00 UTC: pełne pobranie bieżącego i poprzedniego roku (poprawki GIOŚ i IMGW)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'daily = nowe dane, full = bieżący i poprzedni rok od nowa'
+        type: choice
+        options: [daily, full]
+        default: daily
   push:
     branches: [main]
 
@@ -19,6 +26,8 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
+    env:
+      MODE: ${{ (github.event.schedule == '0 3 1 * *' || inputs.mode == 'full') && 'full' || 'daily' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -26,11 +35,11 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Pobierz pomiary GIOŚ (bieżący rok)
-        run: python3 scripts/fetch_gios.py
+      - name: Pobierz pomiary GIOŚ (${{ env.MODE }})
+        run: python3 scripts/fetch_gios.py --mode "$MODE"
 
-      - name: Pobierz temperatury IMGW
-        run: python3 scripts/fetch_imgw.py
+      - name: Pobierz dane IMGW (${{ env.MODE }})
+        run: python3 scripts/fetch_imgw.py --mode "$MODE"
 
       - name: Przelicz zestawienia
         run: python3 scripts/aggregate.py
@@ -46,7 +55,8 @@ jobs:
           if git diff --cached --quiet; then
             echo "Brak nowych danych."
           else
-            git commit -m "Dane: aktualizacja $(date -u +%F)"
+            git commit -m "Dane ($MODE): aktualizacja $(date -u +%F)"
+            git pull --rebase origin main
             git push
           fi
 
