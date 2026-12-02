@@ -1,0 +1,608 @@
+<title>Powietrze Kraków rok do roku</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Archivo:wght@600;700&display=swap">
+<style>
+/* Layout: one monitoring sheet — controls, headline numbers, multi-year daily overlay, annual means, tables. */
+:root {
+  --page: #f5f6f8; --surface: #ffffff; --ink: #191b1f; --ink-2: #5f6570; --grid: #e6e8ec; --axis: #c2c6cc;
+  --line: rgba(11,15,25,0.10); --limit: #dc3c3d; --up: #b3261e; --down: #006c10;
+  --y0: #257de0; --y1: #f47230; --y2: #00b894; --y3: #f2a600; --y4: #ee7fac;
+  --old-a: #c9cdd3; --old-b: #7d838c;
+  --cold: #257de0; --warm: #ec4647; --mid: #e3e5e8; --p0: #b0a3f2; --p1: #7a5fe6; --p2: #3f25a8;
+  --f-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --page: #0d0e10; --surface: #17191c; --ink: #eceef1; --ink-2: #9aa0a8; --grid: #2a2d32; --axis: #464a51;
+  --line: rgba(255,255,255,0.10); --limit: #eb6263; --up: #f08a80; --down: #53c556;
+  --y0: #338ced; --y1: #e76624; --y2: #00a888; --y3: #d28e05; --y4: #e24d8b; --old-a: #3a3e44; --old-b: #7a8089;
+  --cold: #338ced; --warm: #eb6263; --mid: #3a3e44; --p0: #4b3c9a; --p1: #7f68e8; --p2: #c9bdfb; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --page: #0d0e10; --surface: #17191c; --ink: #eceef1; --ink-2: #9aa0a8; --grid: #2a2d32; --axis: #464a51;
+  --line: rgba(255,255,255,0.10); --limit: #eb6263; --up: #f08a80; --down: #53c556;
+  --y0: #338ced; --y1: #e76624; --y2: #00a888; --y3: #d28e05; --y4: #e24d8b; --old-a: #3a3e44; --old-b: #7a8089;
+  --cold: #338ced; --warm: #eb6263; --mid: #3a3e44; --p0: #4b3c9a; --p1: #7f68e8; --p2: #c9bdfb; color-scheme: dark }
+body { background: var(--page); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.5; }
+.wrap { max-width: 1100px; margin: 0 auto; padding-block: 32px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 24px; }
+header { display: flex; flex-direction: column; gap: 6px; }
+.eyebrow { font-family: var(--f-mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-2); }
+h1 { font-family: var(--f-display); font-weight: 700; font-size: clamp(28px, 4.4vw, 42px); line-height: 1.08; margin: 0; text-wrap: balance; letter-spacing: -0.01em; }
+h2 { font-family: var(--f-display); font-weight: 600; font-size: 19px; margin: 0; text-wrap: balance; }
+.lede { color: var(--ink-2); max-width: 70ch; margin: 4px 0 0; }
+.controls { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.seg { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+.seg button { font: 500 14px var(--f-body); color: var(--ink-2); background: transparent; border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+button:focus-visible { outline: 2px solid var(--y0); outline-offset: 2px; }
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.kpi .lab { font-size: 13px; color: var(--ink-2); }
+.kpi .vals { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+.kpi .big { font-family: var(--f-display); font-weight: 700; font-size: 32px; line-height: 1; font-variant-numeric: tabular-nums; }
+.kpi .unit { font-size: 13px; color: var(--ink-2); font-weight: 400; font-family: var(--f-body); }
+.kpi .was { font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.delta { font: 500 13px var(--f-mono); font-variant-numeric: tabular-nums; padding: 2px 7px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.delta.up { color: var(--up); } .delta.down { color: var(--down); } .delta.flat { color: var(--ink-2); }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 18px 18px 14px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sub { font-size: 13px; color: var(--ink-2); margin: 2px 0 0; max-width: 80ch; }
+.years { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { font: 500 13px var(--f-mono); font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px;
+  border: 1px solid var(--line); background: transparent; color: var(--ink-2); cursor: pointer; }
+.chip[aria-pressed="true"] { color: var(--ink); border-color: var(--axis); }
+.chip .sw { opacity: .35; } .chip[aria-pressed="true"] .sw { opacity: 1; }
+.chip.preset { font-family: var(--f-body); color: var(--ink-2); border-style: dashed; }
+.sw { width: 16px; height: 3px; border-radius: 2px; display: inline-block; flex: none; }
+.sw.limit { height: 0; border-top: 2px dashed var(--limit); border-radius: 0; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { font-family: var(--f-mono); font-size: 11px; fill: var(--ink-2); }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.12); padding: 8px 10px; font-size: 13px; min-width: 150px; z-index: 2; }
+.tip .row { display: flex; align-items: center; gap: 10px; justify-content: space-between; font-variant-numeric: tabular-nums; line-height: 1.45; }
+.tip .row b { font-weight: 600; }
+.tip .d { color: var(--ink-2); font-size: 12px; margin-bottom: 2px; }
+.tip .k { display: inline-flex; align-items: center; gap: 6px; font-family: var(--f-mono); }
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.two h3 { font: 500 14px var(--f-body); margin: 0 0 4px; }
+.tablewrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+th, td { padding: 7px 10px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+th { font-weight: 500; color: var(--ink-2); font-size: 12px; }
+details summary { cursor: pointer; color: var(--ink-2); font-size: 13px; }
+.notes { font-size: 13px; color: var(--ink-2); max-width: 82ch; display: flex; flex-direction: column; gap: 6px; }
+.notes p { margin: 0; }
+.notes a { color: var(--y0); }
+.cap { font-size: 12px; color: var(--ink-2); margin: 10px 0 2px; }
+.tt { border-collapse: collapse; width: auto; font-size: 13px; }
+.tt td, .tt th { padding: 1px 0 1px 12px; border: 0; text-align: right; }
+.tt td:first-child, .tt th:first-child { padding-left: 0; text-align: left; }
+.tt th { font-size: 11px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; flex: none; }
+.grad { width: 64px; height: 8px; border-radius: 4px; display: inline-block; background: linear-gradient(90deg, var(--cold), var(--mid), var(--warm)); }
+.lede-box { font-size: 15px; max-width: 80ch; margin: 0; }
+.two .sub { margin: 0 0 6px; }
+@media (max-width: 720px) { .kpis, .two { grid-template-columns: 1fr; } .kpi .big { font-size: 28px; } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Kraków · Państwowy Monitoring Środowiska (GIOŚ)</div>
+    <h1>Jakość powietrza w Krakowie rok do roku</h1>
+    <p class="lede" id="lede"></p>
+  </header>
+
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Zanieczyszczenie">
+      <button type="button" id="b-pm10" data-pol="PM10" aria-pressed="true">PM10</button>
+      <button type="button" id="b-pm25" data-pol="PM2.5" aria-pressed="false">PM2.5</button>
+    </div>
+    <div class="seg" role="group" aria-label="Wygładzanie">
+      <button type="button" id="b-d30" data-sm="30" aria-pressed="false">Średnia 30-dniowa</button>
+      <button type="button" id="b-d7" data-sm="7" aria-pressed="true">7-dniowa</button>
+      <button type="button" id="b-d1" data-sm="1" aria-pressed="false">Dzienne</button>
+    </div>
+    <div class="seg" role="group" aria-label="Wartości">
+      <button type="button" id="b-raw" data-norm="0" aria-pressed="true">Zmierzone</button>
+      <button type="button" id="b-norm" data-norm="1" aria-pressed="false">Znormalizowane do temperatury</button>
+    </div>
+  </div>
+
+  <section class="kpis" id="kpis" aria-label="Podsumowanie"></section>
+
+  <section class="panel">
+    <div>
+      <h2 id="t-daily"></h2>
+      <p class="sub">Górny wykres: stężenie pyłu, dolny: temperatura w tych samych latach. Oś pozioma: dzień roku od 1 stycznia do 31 grudnia (29 lutego pominięty). Kliknij rok, aby go pokazać lub ukryć; najedź na rok, aby go wyróżnić.</p>
+    </div>
+    <div class="years" id="years"></div>
+    <div class="chart" id="c-daily"></div>
+  </section>
+
+  <section class="panel">
+    <div>
+      <h2 id="h-year"></h2>
+      <p class="sub" id="s-year"></p>
+    </div>
+    <div class="two">
+      <div><h3 id="h-mean"></h3><div class="chart" id="c-mean"></div></div>
+      <div><h3 id="h-over"></h3><div class="chart" id="c-over"></div></div>
+    </div>
+    <details>
+      <summary>Pokaż wartości roczne w tabeli</summary>
+      <div class="tablewrap"><table id="tb-year"></table></div>
+    </details>
+  </section>
+
+  <section class="panel">
+    <div>
+      <h2>Temperatura zimy a smog</h2>
+      <p class="sub">Zima to grudzień, styczeń i luty, np. zima 2025/26 to grudzień 2025 – luty 2026.</p>
+    </div>
+    <p class="lede-box" id="w-lede"></p>
+    <div class="legend"><span><i class="grad"></i></span><span id="w-cold"></span></div>
+    <div class="chart" id="c-wbars"></div>
+    <div class="two">
+      <div>
+        <h3>Każda zima jako punkt</h3>
+        <p class="sub">W każdym okresie cieplejsze zimy mają niższe stężenie; linie pokazują ten spadek w obrębie okresu.</p>
+        <div class="legend" id="lg-scatter"></div>
+        <div class="chart" id="c-scatter"></div>
+      </div>
+      <div>
+        <h3>Mroźne dni a stężenie (listopad–marzec)</h3>
+        <p class="sub">Średnie stężenie w dniach sezonu grzewczego o danej temperaturze. Cała krzywa obniżyła się z latami, ale mróz nadal podnosi stężenie.</p>
+        <div class="legend" id="lg-bins"></div>
+        <div class="chart" id="c-bins"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div>
+      <h2>Jak działa normalizacja do temperatury</h2>
+    </div>
+    <p class="lede-box" id="n-lede"></p>
+    <div class="two">
+      <div>
+        <h3>Wpływ temperatury dnia na stężenie</h3>
+        <p class="sub">Mnożnik względem dnia o temperaturze 5 °C, wspólny dla wszystkich lat. Lekki wzrost przy upałach to m.in. suchy pył unoszony z podłoża.</p>
+        <div class="chart" id="c-mult"></div>
+      </div>
+      <div>
+        <h3 id="h-norm"></h3>
+        <p class="sub">Średnie w µg/m³. Kolumna „Pogoda” dodatnia: temperatura w danym roku podniosła średnią; ujemny: obniżyła.</p>
+        <div class="tablewrap"><table id="tb-norm"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div>
+      <h2 id="h-st"></h2>
+      <p class="sub" id="s-st"></p>
+    </div>
+    <div class="tablewrap"><table id="tb-st"></table></div>
+  </section>
+
+  <footer class="notes">
+    <p><b>Źródło:</b> GIOŚ, API Państwowego Monitoringu Środowiska (<a href="https://api.gios.gov.pl/pjp-api/swagger-ui/" target="_blank" rel="noopener">api.gios.gov.pl</a>), automatyczne pomiary godzinowe z obecnie działających stacji w Krakowie. Temperatura: IMGW-PIB, dane dobowe stacji synoptycznej Kraków-Balice (<a href="https://danepubliczne.imgw.pl/" target="_blank" rel="noopener">danepubliczne.imgw.pl</a>), dostępne do <span id="tlast"></span>. Pobrano <span id="gen"></span>.</p>
+    <p><b>Metoda:</b> średnia dobowa stacji liczona z co najmniej 18 godzin pomiarów; wartość dla miasta to średnia ze stacji, które miały pomiar danego dnia. Pokazane są lata, w których jest co najmniej 300 dni z pomiarem (dlatego pominięty jest niepełny rok 2004).</p>
+    <p><b>Temperatura a smog:</b> korelacja liczona dla zim; „po odjęciu trendu” znaczy, że z temperatury i stężenia usunięto liniowy trend wieloletni, żeby spadek emisji (np. zakaz palenia węglem i drewnem w Krakowie od września 2019 r.) nie zawyżał zależności. Na stężenie wpływa też wiatr, inwersja temperatury i opady, których tu nie uwzględniono.</p>
+    <p><b>Normalizacja:</b> model log(stężenie) = efekt roku + wspólna krzywa temperatury (przedziały co 2 °C, interpolacja liniowa), dopasowany do wszystkich dziennych danych. Efekt roku przejmuje długoterminowy spadek emisji, więc krzywa mierzy tylko wpływ temperatury w obrębie roku. Wartość znormalizowana = zmierzona × mnożnik(temperatura typowa) / mnożnik(temperatura rzeczywista). Dni, dla których IMGW nie opublikowało jeszcze temperatury, nie mają wartości znormalizowanej. Model nie uwzględnia wiatru ani inwersji.</p>
+    <p><b>Uwaga o porównywalności:</b> liczba stacji zmieniała się w czasie (w pierwszych latach mierzyło tylko kilka stacji, w tym przy ruchliwej Al. Krasińskiego). Liczba stacji w danym roku jest w tabeli rocznej. Stacje już zamknięte nie są uwzględnione.</p>
+    <p><b>Normy:</b> PM10: dopuszczalna średnia dobowa 50 µg/m³ (UE), przekraczana najwyżej 35 dni w roku. PM2.5: brak dobowej normy UE do 2030 r.; linia pokazuje zalecenie WHO 2021 (15 µg/m³).</p>
+    <p><b>Weryfikacja:</b> dane z bieżącego roku mogą być jeszcze niezweryfikowane przez GIOŚ, więc pojedyncze wartości mogą się nieznacznie zmienić.</p>
+  </footer>
+</div>
+
+<script>
+const DATA = __DATA__;
+const MONTHS = ['sty','lut','mar','kwi','maj','cze','lip','sie','wrz','paź','lis','gru'];
+const MONTHS_FULL = ['stycznia','lutego','marca','kwietnia','maja','czerwca','lipca','sierpnia','września','października','listopada','grudnia'];
+const LIMIT = { 'PM10': { v: 50, label: 'norma UE 50' }, 'PM2.5': { v: 15, label: 'zalecenie WHO 15' } };
+const LAST = DATA.meta.last.split('-').map(Number);
+const CY = LAST[0];
+const state = { pol: 'PM10', sm: 7, sel: null, hover: null, norm: false };
+const PER = () => state.norm ? DATA.meta.nwin : `1.01–${LAST[2]}.${String(LAST[1]).padStart(2, '0')}`;
+const KM = () => state.norm ? 'w_nmean' : 'ytd_mean', KO = () => state.norm ? 'w_nover' : 'ytd_over';
+const NL = () => state.norm ? ', znormalizowane do temperatury' : '';
+const nf = v => v == null ? '–' : v.toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const mean = a => { const v = a.filter(x => x != null); return v.length ? v.reduce((s,x)=>s+x,0)/v.length : null; };
+// day-of-year (non-leap) -> month/day
+const DOY = []; { const d = new Date(Date.UTC(2025, 0, 1)); for (let i = 0; i < 365; i++) { DOY.push([d.getUTCMonth(), d.getUTCDate()]); d.setUTCDate(d.getUTCDate() + 1); } }
+const lastIdx = DOY.findIndex(([m, d]) => m === LAST[1] - 1 && d === LAST[2]);
+{ const t = DATA.meta.t_last.split('-').map(Number); document.getElementById('tlast').textContent = `${t[2]} ${MONTHS_FULL[t[1] - 1]} ${t[0]}`; }
+document.querySelectorAll('.cy').forEach(e => e.textContent = CY);
+{ const g = DATA.meta.generated.split('-').map(Number); document.getElementById('gen').textContent = `${g[2]} ${MONTHS_FULL[g[1] - 1]} ${g[0]}`; }
+
+const yearsOf = pol => Object.keys(DATA[pol]).map(Number).sort((a, b) => b - a);
+function colorOf(y) {
+  const age = CY - y;
+  if (age <= 4) return `var(--y${age})`;
+  return null; // older years: grey ramp, computed in yearColor
+}
+function yearColor(y, years) {
+  const c = colorOf(y); if (c) return c;
+  const old = years.filter(v => CY - v > 4); const lo = Math.min(...old), hi = Math.max(...old);
+  const t = hi === lo ? 1 : (y - lo) / (hi - lo); // 0 oldest .. 1 newest
+  return `color-mix(in oklab, var(--old-b) ${Math.round(t * 100)}%, var(--old-a))`;
+}
+function defaultSel(pol) { return new Set(yearsOf(pol).filter(y => CY - y <= 4)); }
+
+function smooth(a, w) {
+  if (w === 1) return a;
+  const h = Math.floor(w / 2);
+  return a.map((v, i) => { if (v == null && w < 30) return null; const s = a.slice(Math.max(0, i - h), i + h + 1).filter(x => x != null); return s.length >= Math.ceil(w / 2) ? s.reduce((p, x) => p + x, 0) / s.length : null; });
+}
+function deltaChip(c, p, unit) {
+  const d = c - p; const cls = Math.abs(d) < 1e-9 ? 'flat' : (d > 0 ? 'up' : 'down');
+  const arrow = cls === 'flat' ? '=' : (d > 0 ? '▲' : '▼');
+  const txt = unit === '%' ? `${arrow} ${Math.abs((c - p) / p * 100).toLocaleString('pl-PL', { maximumFractionDigits: 0 })}%` : `${arrow} ${Math.abs(d)} ${unit}`;
+  return `<span class="delta ${cls}" title="${d > 0 ? 'gorzej' : d < 0 ? 'lepiej' : 'bez zmian'}">${txt}</span>`;
+}
+
+function renderLede() {
+  const ys = yearsOf(state.pol);
+  document.getElementById('lede').textContent = `Średnie dobowe stężenie ${state.pol} w Krakowie w każdym roku od ${ys[ys.length - 1]} do ${CY}, nałożone na wspólną oś dnia roku. Rok ${CY} kończy się na ${LAST[2]} ${MONTHS_FULL[LAST[1] - 1]}.`;
+}
+
+function renderKPIs() {
+  const D = DATA[state.pol], L = LIMIT[state.pol].v, ys = yearsOf(state.pol);
+  const c = D[CY], p = D[CY - 1], first = ys[ys.length - 1], f = D[first];
+  const per = PER();
+  const tile = (lab, big, unit, was, chip) => `<div class="kpi"><div class="lab">${lab}</div><div class="vals"><span class="big">${big} <span class="unit">${unit}</span></span>${chip}</div><div class="was">${was}</div></div>`;
+  document.getElementById('kpis').innerHTML =
+    tile(`Średnie stężenie ${state.pol}${NL()}, ${per}.${CY}`, nf(c[KM()]), 'µg/m³', `${CY - 1} w tym samym okresie: ${nf(p[KM()])} µg/m³`, deltaChip(c[KM()], p[KM()], '%')) +
+    tile(`Dni ze średnią miejską powyżej ${L} µg/m³${NL()}, ${per}.${CY}`, c[KO()], 'dni', `${CY - 1} w tym samym okresie: ${p[KO()]} dni`, deltaChip(c[KO()], p[KO()], 'dni')) +
+    tile(`Średnie stężenie${NL()}: ${CY} wobec ${first}`, nf(c[KM()]), 'µg/m³', `${first} w tym samym okresie: ${nf(f[KM()])} µg/m³ (${f.stations.length} ${f.stations.length === 1 ? 'stacja' : f.stations.length < 5 ? 'stacje' : 'stacji'})`, deltaChip(c[KM()], f[KM()], '%'));
+}
+
+function renderChips() {
+  const ys = yearsOf(state.pol), box = document.getElementById('years');
+  box.innerHTML = '';
+  const preset = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip preset'; b.textContent = label; b.addEventListener('click', () => { state.sel = fn(); renderChips(); renderDaily(); }); box.appendChild(b); };
+  ys.forEach(y => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.id = `y-${y}`;
+    b.setAttribute('aria-pressed', state.sel.has(y));
+    b.innerHTML = `<i class="sw" style="background:${yearColor(y, ys)}"></i>${y}`;
+    b.addEventListener('click', () => { state.sel.has(y) ? state.sel.delete(y) : state.sel.add(y); b.setAttribute('aria-pressed', state.sel.has(y)); renderDaily(); });
+    b.addEventListener('pointerenter', () => { if (state.sel.has(y)) { state.hover = y; highlight(); } });
+    b.addEventListener('pointerleave', () => { state.hover = null; highlight(); });
+    box.appendChild(b);
+  });
+  preset('Ostatnie 5 lat', () => defaultSel(state.pol));
+  preset('Wszystkie', () => new Set(ys));
+  const lg = document.createElement('span'); lg.className = 'legend'; lg.innerHTML = `<span><i class="sw limit"></i>${LIMIT[state.pol].label} µg/m³</span>`; box.appendChild(lg);
+}
+
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function niceMax(v) { const steps = [10,20,25,30,40,50,60,80,100,120,150,200,250,300]; return steps.find(s => s >= v) || Math.ceil(v / 50) * 50; }
+function tickStep(max) { return max <= 25 ? 5 : max <= 60 ? 10 : max <= 150 ? 25 : 50; }
+let paths = {};
+function renderDaily() {
+  const box = document.getElementById('c-daily'); box.innerHTML = ''; paths = {};
+  const D = DATA[state.pol], lim = LIMIT[state.pol], ys = yearsOf(state.pol);
+  const sel = ys.filter(y => state.sel.has(y)).sort((a, b) => a - b);
+  const ser = {}, tser = {};
+  sel.forEach(y => { ser[y] = smooth(D[y][state.norm ? 'ns' : 's'], state.sm); tser[y] = smooth(DATA.T[y] || [], state.sm); });
+  const W = Math.max(320, box.clientWidth), H = W < 560 ? 280 : 360, H2 = W < 560 ? 170 : 200;
+  const m = { t: 14, r: 12, b: 28, l: 36 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b, ih2 = H2 - m.t - m.b;
+  const all = sel.flatMap(y => ser[y].filter(v => v != null));
+  const ymax = niceMax(Math.max(lim.v, ...(all.length ? all : [lim.v])) * 1.04);
+  const tall = sel.flatMap(y => tser[y].filter(v => v != null)).concat(DATA.TREF);
+  const tmin = Math.floor(Math.min(-5, ...(tall.length ? tall : [0])) / 5) * 5, tmax = Math.ceil(Math.max(25, ...(tall.length ? tall : [0])) / 5) * 5;
+  const x = i => m.l + i / 364 * iw, y = v => m.t + ih - v / ymax * ih, yt = v => m.t + ih2 - (v - tmin) / (tmax - tmin) * ih2;
+  const mk = (h, label) => el('svg', { viewBox: `0 0 ${W} ${h}`, role: 'img', 'aria-label': label }, box);
+  const svg = mk(H, `Wykres liniowy stężenia ${state.pol} według dnia roku dla lat ${sel.join(', ')}`);
+  const cap = document.createElement('div'); cap.className = 'cap'; cap.innerHTML = `Średnia temperatura powietrza, °C (IMGW, Kraków-Balice), te same lata i to samo wygładzanie. <span style="white-space:nowrap"><i class="sw" style="background:var(--ink);height:2px;vertical-align:middle"></i> typowa temperatura dnia (średnia 2005–${CY - 1})</span>`; box.appendChild(cap);
+  const svg2 = mk(H2, `Wykres liniowy temperatury według dnia roku dla lat ${sel.join(', ')}`);
+  const st = tickStep(ymax);
+  for (let v = 0; v <= ymax; v += st) {
+    el('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: v === 0 ? 'var(--axis)' : 'var(--grid)' }, svg);
+    el('text', { x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end' }, svg).textContent = v;
+  }
+  for (let v = tmin; v <= tmax; v += 10) {
+    el('line', { x1: m.l, x2: W - m.r, y1: yt(v), y2: yt(v), stroke: v === 0 ? 'var(--axis)' : 'var(--grid)' }, svg2);
+    el('text', { x: m.l - 6, y: yt(v) + 4, 'text-anchor': 'end' }, svg2).textContent = v > 0 ? v : v === 0 ? '0' : '−' + Math.abs(v);
+  }
+  [[svg, H, ih], [svg2, H2, ih2]].forEach(([s, h, hh]) => DOY.forEach(([mo, d], i) => { if (d === 1) {
+    el('line', { x1: x(i), x2: x(i), y1: m.t + hh, y2: m.t + hh + 4, stroke: 'var(--axis)' }, s);
+    if (W >= 560 || mo % 2 === 0) el('text', { x: x(i) + (iw / 24), y: h - 8, 'text-anchor': 'middle' }, s).textContent = MONTHS[mo];
+  } }));
+  el('line', { x1: m.l, x2: W - m.r, y1: y(lim.v), y2: y(lim.v), stroke: 'var(--limit)', 'stroke-width': 1.5, 'stroke-dasharray': '5 4' }, svg);
+  const lines = el('g', {}, svg), lines2 = el('g', {}, svg2);
+  el('path', { d: DATA.TREF.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + yt(v).toFixed(1)).join(''), fill: 'none', stroke: 'var(--ink)', 'stroke-width': 2, 'stroke-dasharray': '1 0', opacity: .8 }, svg2);
+  const path = (arr, f) => { let s = '', pen = false; arr.forEach((v, i) => { if (v == null) { pen = false; return; } s += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + f(v).toFixed(1); pen = true; }); return s; };
+  const tpaths = {};
+  sel.forEach(yr => {
+    const recent = CY - yr <= 4, w = (yr === CY ? 2.75 : recent ? 1.75 : 1.25) * (state.sm === 1 ? 0.7 : 1);
+    const attrs = { fill: 'none', stroke: yearColor(yr, ys), 'stroke-width': w, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' };
+    paths[yr] = el('path', { ...attrs, d: path(ser[yr], y) }, lines);
+    tpaths[yr] = el('path', { ...attrs, d: path(tser[yr], yt) }, lines2);
+    paths[yr].style.transition = tpaths[yr].style.transition = 'opacity .15s';
+    paths[yr]._twin = tpaths[yr];
+  });
+  if (paths[CY]) { lines.appendChild(paths[CY]); lines2.appendChild(tpaths[CY]); }
+  if (ser[CY]) { let li = lastIdx; while (li > 0 && ser[CY][li] == null) li--; const v = ser[CY][li];
+    if (v != null) { const t = el('text', { x: x(li) - 6, y: y(v) - 8, 'text-anchor': 'end' }, svg); t.textContent = CY; t.style.fill = 'var(--ink)'; t.style.fontWeight = 600; } }
+  const g = el('g', { visibility: 'hidden' }, svg), g2 = el('g', { visibility: 'hidden' }, svg2);
+  const vl = el('line', { y1: m.t, y2: m.t + ih, stroke: 'var(--axis)' }, g), vl2 = el('line', { y1: m.t, y2: m.t + ih2, stroke: 'var(--axis)' }, g2);
+  const dots = {}, dots2 = {};
+  sel.forEach(yr => { const a = { r: 4, fill: yearColor(yr, ys), stroke: 'var(--surface)', 'stroke-width': 2 }; dots[yr] = el('circle', a, g); dots2[yr] = el('circle', a, g2); });
+  const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; box.appendChild(tip);
+  const lbl = state.sm === 1 ? 'średnia dobowa' : `średnia ${state.sm}-dniowa`;
+  const tf = v => v == null ? '–' : (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  function move(ev, s) {
+    const r = s.getBoundingClientRect(); const px = (ev.clientX - r.left) * W / r.width;
+    const i = Math.max(0, Math.min(364, Math.round((px - m.l) / iw * 364)));
+    [g, g2].forEach(q => q.setAttribute('visibility', 'visible'));
+    [vl, vl2].forEach(q => { q.setAttribute('x1', x(i)); q.setAttribute('x2', x(i)); });
+    const rows = sel.slice().reverse().map(yr => {
+      const v = ser[yr][i], t = tser[yr][i];
+      [[dots[yr], v, y], [dots2[yr], t, yt]].forEach(([c, val, f]) => { c.setAttribute('visibility', val == null ? 'hidden' : 'visible'); if (val != null) { c.setAttribute('cx', x(i)); c.setAttribute('cy', f(val)); } });
+      return `<tr><td><span class="k"><i class="sw" style="background:${yearColor(yr, ys)}"></i>${yr}</span></td><td><b>${nf(v)}</b></td><td>${tf(t)}</td></tr>`; });
+    tip.innerHTML = `<div class="d">${DOY[i][1]} ${MONTHS_FULL[DOY[i][0]]} · ${lbl}${state.norm ? ', PM znormalizowane' : ''}</div><table class="tt"><tr><th></th><th>µg/m³</th><th>°C</th></tr>${rows.join('')}<tr><td class="d">typowa</td><td></td><td class="d">${tf(DATA.TREF[i])}</td></tr></table>`;
+    tip.hidden = false;
+    const bx = box.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+    let left = ev.clientX - bx.left + 14; if (left + tw > bx.width) left = ev.clientX - bx.left - tw - 14;
+    tip.style.left = Math.max(0, left) + 'px'; tip.style.top = Math.max(0, Math.min(bx.height - th, ev.clientY - bx.top - th / 2)) + 'px';
+  }
+  const hide = () => { g.setAttribute('visibility', 'hidden'); g2.setAttribute('visibility', 'hidden'); tip.hidden = true; };
+  [[svg, ih], [svg2, ih2]].forEach(([s, hh]) => {
+    const hit = el('rect', { x: m.l, y: m.t, width: iw, height: hh, fill: 'transparent' }, s);
+    hit.addEventListener('pointermove', ev => move(ev, s)); hit.addEventListener('pointerdown', ev => move(ev, s)); hit.addEventListener('pointerleave', hide);
+  });
+  document.getElementById('t-daily').textContent = `Stężenie ${state.pol}${state.norm ? ' znormalizowane do temperatury' : ''} i temperatura w ciągu roku (${lbl})`;
+  highlight();
+}
+function highlight() {
+  for (const y in paths) {
+    const o = state.hover == null || +y === state.hover ? 1 : 0.15;
+    paths[y].style.opacity = o; if (paths[y]._twin) paths[y]._twin.style.opacity = o;
+  }
+  const p = paths[state.hover]; if (state.hover != null && p) { p.parentNode.appendChild(p); if (p._twin) p._twin.parentNode.appendChild(p._twin); }
+}
+
+const PERIODS = DATA.PERIODS;
+const perOf = y => PERIODS.findIndex(([a, b]) => y >= a && y <= b);
+const tfmt = v => (v < 0 ? '−' : v > 0 ? '+' : '') + Math.abs(v).toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+function tipAt(box, tip, ev, dy = 50) {
+  tip.hidden = false; const bx = box.getBoundingClientRect(), tw = tip.offsetWidth;
+  let left = ev.clientX - bx.left + 12; if (left + tw > bx.width) left = ev.clientX - bx.left - tw - 12;
+  tip.style.left = Math.max(0, left) + 'px'; tip.style.top = Math.max(0, ev.clientY - bx.top - dy) + 'px';
+}
+function renderWinter() {
+  const pol = state.pol, key = pol === 'PM10' ? 'pm10' : 'pm25', L = LIMIT[pol].v;
+  const WS = DATA.W.filter(w => w[key] != null);
+  const tMean = DATA.W.reduce((s, w) => s + w.t, 0) / DATA.W.length;
+  const tcol = t => { const s = Math.max(-1, Math.min(1, (t - tMean) / 2.5)); const p = Math.round(Math.abs(s) * 100);
+    return `color-mix(in oklab, var(${s < 0 ? '--cold' : '--warm'}) ${p}%, var(--mid))`; };
+  // summary
+  const rd = pol === 'PM10' ? DATA.meta.r_detr : DATA.meta.r_detr25;
+  const B = DATA.BIN[pol], rec = B[B.length - 1].bins;
+  document.getElementById('w-lede').innerHTML =
+    `Zimą (grudzień–luty) im cieplej, tym niższe stężenie ${pol}. Po odjęciu wieloletniego spadku zanieczyszczeń współczynnik korelacji temperatury zimy ze stężeniem wynosi <b>r = ${String(rd).replace('-', '−').replace('.', ',')}</b> (silna zależność odwrotna). ` +
+    `W latach ${B[B.length - 1].p} w sezonie grzewczym dni z temperaturą poniżej −5 °C miały średnio <b>${nf(rec[0].m)} µg/m³</b>, a dni od 0 do 5 °C <b>${nf(rec[2].m)} µg/m³</b>.`;
+  document.getElementById('w-cold').textContent = `kolor słupka: zima chłodniejsza (niebieski) lub cieplejsza (czerwony) niż średnia z lat ${DATA.W[0].y}–${DATA.W[DATA.W.length - 1].y + 1} (${tfmt(tMean)} °C)`;
+
+  // aligned bars: temperature (top) + PM (bottom)
+  const box = document.getElementById('c-wbars'); box.innerHTML = '';
+  const W = Math.max(320, box.clientWidth), narrow = W < 640;
+  const m = { t: 12, r: 8, b: 8, l: 36 }, iw = W - m.l - m.r, gw = iw / WS.length, bw = Math.max(4, gw - 3);
+  const cx = i => m.l + gw * i + gw / 2;
+  const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true;
+  const mkCap = t => { const c = document.createElement('div'); c.className = 'cap'; c.textContent = t; box.appendChild(c); };
+  // top
+  mkCap('Średnia temperatura zimy, °C');
+  const H1 = 150, ih1 = H1 - m.t - m.b; const tlo = Math.floor(Math.min(...WS.map(w => w.t)) - 0.5), thi = Math.ceil(Math.max(...WS.map(w => w.t)) + 0.5);
+  const y1 = v => m.t + (thi - v) / (thi - tlo) * ih1;
+  const s1 = el('svg', { viewBox: `0 0 ${W} ${H1}`, role: 'img', 'aria-label': 'Słupki: średnia temperatura kolejnych zim' }, box);
+  for (let v = tlo; v <= thi; v++) if (v % 2 === 0) {
+    el('line', { x1: m.l, x2: W - m.r, y1: y1(v), y2: y1(v), stroke: v === 0 ? 'var(--axis)' : 'var(--grid)' }, s1);
+    el('text', { x: m.l - 6, y: y1(v) + 4, 'text-anchor': 'end' }, s1).textContent = v === 0 ? '0' : (v < 0 ? '−' : '+') + Math.abs(v);
+  }
+  // bottom
+  mkCap(`Średnie stężenie ${pol} zimą, µg/m³ (linia przerywana: trend wieloletni)`);
+  const H2 = 190, m2b = 26, ih2 = H2 - m.t - m2b; const pmax = niceMax(Math.max(...WS.map(w => w[key])) * 1.05);
+  const y2 = v => m.t + ih2 - v / pmax * ih2;
+  const s2 = el('svg', { viewBox: `0 0 ${W} ${H2}`, role: 'img', 'aria-label': `Słupki: średnie stężenie ${pol} kolejnych zim` }, box);
+  for (let v = 0; v <= pmax; v += tickStep(pmax)) {
+    el('line', { x1: m.l, x2: W - m.r, y1: y2(v), y2: y2(v), stroke: v === 0 ? 'var(--axis)' : 'var(--grid)' }, s2);
+    el('text', { x: m.l - 6, y: y2(v) + 4, 'text-anchor': 'end' }, s2).textContent = v;
+  }
+  const rbar = (s, x0, a, b) => { const top = Math.min(a, b), bot = Math.max(a, b), r = Math.min(3, bw / 2, bot - top), x1 = x0 + bw;
+    const up = b > a; // bar grows upward from base b
+    el('path', { d: up ? `M${x0} ${bot}V${top + r}Q${x0} ${top} ${x0 + r} ${top}H${x1 - r}Q${x1} ${top} ${x1} ${top + r}V${bot}Z`
+                       : `M${x0} ${top}V${bot - r}Q${x0} ${bot} ${x0 + r} ${bot}H${x1 - r}Q${x1} ${bot} ${x1} ${bot - r}V${top}Z`, fill: s._fill }, s); };
+  // trend line (least squares on index)
+  const n = WS.length, xs = WS.map((_, i) => i), ysv = WS.map(w => w[key]), mx = (n - 1) / 2, my = ysv.reduce((a, b) => a + b, 0) / n;
+  const slope = xs.reduce((s, x, i) => s + (x - mx) * (ysv[i] - my), 0) / xs.reduce((s, x) => s + (x - mx) ** 2, 0);
+  WS.forEach((w, i) => {
+    const x0 = cx(i) - bw / 2, col = tcol(w.t);
+    s1._fill = col; rbar(s1, x0, y1(w.t), y1(0));
+    s2._fill = col; rbar(s2, x0, y2(w[key]), y2(0));
+    const every = narrow ? 3 : 1;
+    if ((n - 1 - i) % every === 0) el('text', { x: cx(i), y: H2 - 8, 'text-anchor': 'middle' }, s2).textContent = narrow ? "'" + w.w.slice(5) : w.w.slice(2);
+  });
+  el('line', { x1: cx(0), x2: cx(n - 1), y1: y2(my - slope * mx), y2: y2(my + slope * (n - 1 - mx)), stroke: 'var(--ink-2)', 'stroke-width': 1.5, 'stroke-dasharray': '5 4' }, s2);
+  box.appendChild(tip);
+  [[s1, ih1], [s2, ih2]].forEach(([s, hh]) => WS.forEach((w, i) => {
+    const hit = el('rect', { x: m.l + gw * i, y: m.t, width: gw, height: hh, fill: 'transparent' }, s);
+    const sh = ev => { const tr = my + slope * (i - mx), dv = w[key] - tr;
+      tip.innerHTML = `<div class="d">Zima ${w.w} (gru–lut)</div>
+      <div class="row"><span>temperatura</span><b>${tfmt(w.t)} °C</b></div>
+      <div class="row"><span>dni z mrozem (średnia &lt; 0 °C)</span><b>${w.frost}</b></div>
+      <div class="row"><span>${pol}, średnia</span><b>${nf(w[key])} µg/m³</b></div>
+      <div class="row d"><span>względem trendu</span><span>${dv > 0 ? '+' : '−'}${nf(Math.abs(dv))}</span></div>
+      ${pol === 'PM10' ? `<div class="row d"><span>dni PM10 &gt; 50</span><span>${w.over50}</span></div>` : ''}`;
+      tipAt(box, tip, ev, 80); };
+    hit.addEventListener('pointermove', sh); hit.addEventListener('pointerdown', sh); hit.addEventListener('pointerleave', () => tip.hidden = true);
+  }));
+
+  // scatter
+  const sb = document.getElementById('c-scatter'); sb.innerHTML = '';
+  const SW = Math.max(300, sb.clientWidth), SH = 300, sm = { t: 14, r: 14, b: 34, l: 40 };
+  const siw = SW - sm.l - sm.r, sih = SH - sm.t - sm.b;
+  const xlo = Math.floor(Math.min(...WS.map(w => w.t))), xhi = Math.ceil(Math.max(...WS.map(w => w.t)));
+  const sx = v => sm.l + (v - xlo) / (xhi - xlo) * siw, sy = v => sm.t + sih - v / pmax * sih;
+  const ss = el('svg', { viewBox: `0 0 ${SW} ${SH}`, role: 'img', 'aria-label': `Wykres punktowy: temperatura zimy a stężenie ${pol}` }, sb);
+  for (let v = 0; v <= pmax; v += tickStep(pmax)) { el('line', { x1: sm.l, x2: SW - sm.r, y1: sy(v), y2: sy(v), stroke: v === 0 ? 'var(--axis)' : 'var(--grid)' }, ss); el('text', { x: sm.l - 6, y: sy(v) + 4, 'text-anchor': 'end' }, ss).textContent = v; }
+  for (let v = xlo; v <= xhi; v++) { el('line', { x1: sx(v), x2: sx(v), y1: sm.t + sih, y2: sm.t + sih + 4, stroke: 'var(--axis)' }, ss); el('text', { x: sx(v), y: SH - 16, 'text-anchor': 'middle' }, ss).textContent = v === 0 ? '0' : (v < 0 ? '−' : '+') + Math.abs(v); }
+  const xt = el('text', { x: sm.l + siw / 2, y: SH - 1, 'text-anchor': 'middle' }, ss); xt.textContent = '← zimniejsza · temperatura zimy, °C · cieplejsza →';
+  PERIODS.forEach(([a, b], k) => { // per-period fit
+    const P = WS.filter(w => w.y >= a && w.y <= b); if (P.length < 3) return;
+    const mx2 = P.reduce((s, w) => s + w.t, 0) / P.length, my2 = P.reduce((s, w) => s + w[key], 0) / P.length;
+    const sl = P.reduce((s, w) => s + (w.t - mx2) * (w[key] - my2), 0) / P.reduce((s, w) => s + (w.t - mx2) ** 2, 0);
+    const lo = Math.min(...P.map(w => w.t)), hi = Math.max(...P.map(w => w.t));
+    el('line', { x1: sx(lo), x2: sx(hi), y1: sy(my2 + sl * (lo - mx2)), y2: sy(my2 + sl * (hi - mx2)), stroke: `var(--p${k})`, 'stroke-width': 2, 'stroke-linecap': 'round', opacity: .55 }, ss);
+  });
+  const stip = document.createElement('div'); stip.className = 'tip'; stip.hidden = true; sb.appendChild(stip);
+  const labelFor = new Set([WS[0].w, WS[WS.length - 1].w, WS.reduce((a, b) => b.t > a.t ? b : a).w, WS.reduce((a, b) => b[key] > a[key] ? b : a).w]);
+  WS.forEach(w => {
+    const k = perOf(w.y);
+    const c = el('circle', { cx: sx(w.t), cy: sy(w[key]), r: 6, fill: `var(--p${k})`, stroke: 'var(--surface)', 'stroke-width': 2 }, ss);
+    if (labelFor.has(w.w)) { const left = w === WS[WS.length - 1]; const t = el('text', { x: sx(w.t) + (left ? -9 : 9), y: sy(w[key]) + (left ? 16 : 4), 'text-anchor': left ? 'end' : 'start' }, ss); t.textContent = w.w; t.style.fill = 'var(--ink)'; }
+    const hit = el('circle', { cx: sx(w.t), cy: sy(w[key]), r: 12, fill: 'transparent' }, ss);
+    const sh = ev => { stip.innerHTML = `<div class="d">Zima ${w.w}</div><div class="row"><span>temperatura</span><b>${tfmt(w.t)} °C</b></div><div class="row"><span>${pol}</span><b>${nf(w[key])} µg/m³</b></div>`; tipAt(sb, stip, ev, 60); };
+    hit.addEventListener('pointermove', sh); hit.addEventListener('pointerdown', sh); hit.addEventListener('pointerleave', () => stip.hidden = true);
+  });
+
+  // bins
+  const bb = document.getElementById('c-bins'); bb.innerHTML = '';
+  const BL = ['< −5', '−5…0', '0…5', '5…10', '≥ 10'];
+  const BW = Math.max(300, bb.clientWidth), BH = 300, bm = { t: 14, r: 14, b: 34, l: 40 };
+  const biw = BW - bm.l - bm.r, bih = BH - bm.t - bm.b;
+  const bmax = niceMax(Math.max(...B.flatMap(p => p.bins.map(b => b.m || 0))) * 1.05);
+  const bx = i => bm.l + biw * (i + 0.5) / BL.length, by = v => bm.t + bih - v / bmax * bih;
+  const bs = el('svg', { viewBox: `0 0 ${BW} ${BH}`, role: 'img', 'aria-label': `Wykres liniowy: średnie ${pol} w sezonie grzewczym według temperatury dnia` }, bb);
+  for (let v = 0; v <= bmax; v += tickStep(bmax)) { el('line', { x1: bm.l, x2: BW - bm.r, y1: by(v), y2: by(v), stroke: v === 0 ? 'var(--axis)' : 'var(--grid)' }, bs); el('text', { x: bm.l - 6, y: by(v) + 4, 'text-anchor': 'end' }, bs).textContent = v; }
+  BL.forEach((l, i) => el('text', { x: bx(i), y: BH - 16, 'text-anchor': 'middle' }, bs).textContent = l);
+  const xt2 = el('text', { x: bm.l + biw / 2, y: BH - 1, 'text-anchor': 'middle' }, bs); xt2.textContent = 'średnia temperatura dnia, °C';
+  const btip = document.createElement('div'); btip.className = 'tip'; btip.hidden = true; bb.appendChild(btip);
+  B.forEach((p, k) => {
+    const pts = p.bins.map((b, i) => b.m == null ? null : [bx(i), by(b.m)]).filter(Boolean);
+    el('path', { d: pts.map((q, i) => (i ? 'L' : 'M') + q.join(' ')).join(''), fill: 'none', stroke: `var(--p${k})`, 'stroke-width': 2, 'stroke-linejoin': 'round' }, bs);
+    p.bins.forEach((b, i) => { if (b.m == null) return;
+      el('circle', { cx: bx(i), cy: by(b.m), r: 4.5, fill: `var(--p${k})`, stroke: 'var(--surface)', 'stroke-width': 2 }, bs);
+      const hit = el('circle', { cx: bx(i), cy: by(b.m), r: 12, fill: 'transparent' }, bs);
+      const sh = ev => { btip.innerHTML = `<div class="d">${p.p} · listopad–marzec</div><div class="row"><span>temperatura dnia ${BL[i]} °C</span></div><div class="row"><span>średnie ${pol}</span><b>${nf(b.m)} µg/m³</b></div><div class="row d"><span>liczba dni</span><span>${b.n}</span></div>`; tipAt(bb, btip, ev, 60); };
+      hit.addEventListener('pointermove', sh); hit.addEventListener('pointerdown', sh); hit.addEventListener('pointerleave', () => btip.hidden = true);
+    });
+  });
+  const plg = PERIODS.map(([a, b], k) => `<span><i class="dot" style="background:var(--p${k})"></i>${a}–${b}</span>`).join('');
+  document.getElementById('lg-scatter').innerHTML = plg; document.getElementById('lg-bins').innerHTML = plg;
+}
+function renderNorm() {
+  const pol = state.pol, F = DATA.F[pol];
+  document.getElementById('h-norm').textContent = `Zmierzone a znormalizowane, ${DATA.meta.nwin}`;
+  document.getElementById('n-lede').innerHTML =
+    `Model porównuje dni w obrębie tego samego roku i szacuje, ile razy wyższe lub niższe jest stężenie ${pol} przy danej temperaturze niż przy 5 °C. ` +
+    `Temperatura wyjaśnia dodatkowo ${Math.round((F.r2_full - F.r2_years) * 100)} pkt proc. zmienności dziennych wartości (R² z ${String(F.r2_years).replace('.', ',')} do ${String(F.r2_full).replace('.', ',')}). ` +
+    `Wartość znormalizowana to zmierzone stężenie przeliczone na typową temperaturę danego dnia (średnią z lat 2005–${CY - 1}): mroźny dzień zostaje obniżony, a ciepły zimowy dzień podwyższony.`;
+  // multiplier curve
+  const box = document.getElementById('c-mult'); box.innerHTML = '';
+  const W = Math.max(300, box.clientWidth), H = 260, m = { t: 14, r: 14, b: 34, l: 40 }, iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const c = F.cent, v = F.mult, ymax = Math.ceil(Math.max(...v) * 2) / 2;
+  const x = t => m.l + (t - c[0]) / (c[c.length - 1] - c[0]) * iw, y = q => m.t + ih - q / ymax * ih;
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Krzywa: mnożnik stężenia ${pol} w zależności od temperatury dnia` }, box);
+  for (let q = 0; q <= ymax + 1e-9; q += 0.5) { el('line', { x1: m.l, x2: W - m.r, y1: y(q), y2: y(q), stroke: Math.abs(q - 1) < 1e-9 ? 'var(--axis)' : 'var(--grid)' }, svg); el('text', { x: m.l - 6, y: y(q) + 4, 'text-anchor': 'end' }, svg).textContent = q.toLocaleString('pl-PL') + '×'; }
+  for (let t = -10; t <= 25; t += 5) { el('line', { x1: x(t), x2: x(t), y1: m.t + ih, y2: m.t + ih + 4, stroke: 'var(--axis)' }, svg); el('text', { x: x(t), y: H - 16, 'text-anchor': 'middle' }, svg).textContent = t < 0 ? '−' + Math.abs(t) : t; }
+  el('text', { x: m.l + iw / 2, y: H - 1, 'text-anchor': 'middle' }, svg).textContent = 'średnia temperatura dnia, °C';
+  el('path', { d: c.map((t, i) => (i ? 'L' : 'M') + x(t).toFixed(1) + ' ' + y(v[i]).toFixed(1)).join(''), fill: 'none', stroke: 'var(--p1)', 'stroke-width': 2.25, 'stroke-linejoin': 'round' }, svg);
+  const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; box.appendChild(tip);
+  const g = el('g', { visibility: 'hidden' }, svg), dot = el('circle', { r: 4.5, fill: 'var(--p1)', stroke: 'var(--surface)', 'stroke-width': 2 }, g);
+  const hit = el('rect', { x: m.l, y: m.t, width: iw, height: ih, fill: 'transparent' }, svg);
+  const mv = ev => { const r = svg.getBoundingClientRect(); const px = (ev.clientX - r.left) * W / r.width;
+    const i = Math.max(0, Math.min(c.length - 1, Math.round((px - m.l) / iw * (c.length - 1))));
+    g.setAttribute('visibility', 'visible'); dot.setAttribute('cx', x(c[i])); dot.setAttribute('cy', y(v[i]));
+    tip.innerHTML = `<div class="d">dzień o temperaturze ${c[i] < 0 ? '−' + Math.abs(c[i]) : c[i]} °C</div><div class="row"><span>stężenie wobec dnia 5 °C</span><b>${v[i].toLocaleString('pl-PL', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}×</b></div>`;
+    tipAt(box, tip, ev, 50); };
+  hit.addEventListener('pointermove', mv); hit.addEventListener('pointerdown', mv); hit.addEventListener('pointerleave', () => { tip.hidden = true; g.setAttribute('visibility', 'hidden'); });
+  // table
+  const D = DATA[pol], ys = yearsOf(pol), L = LIMIT[pol].v;
+  document.getElementById('tb-norm').innerHTML = `<thead><tr><th>Rok</th><th>Zmierz.</th><th>Znorm.</th><th>Pogoda</th><th>Dni &gt; ${L}<br>zmierz.</th><th>Dni &gt; ${L}<br>znorm.</th></tr></thead><tbody>` +
+    ys.map(y => { const r = D[y], d = r.w_mean - r.w_nmean;
+      return `<tr><td>${y}</td><td>${nf(r.w_mean)}</td><td>${nf(r.w_nmean)}</td><td title="${d > 0 ? 'pogoda pogorszyła wynik' : 'pogoda poprawiła wynik'}">${d > 0 ? '+' : d < 0 ? '−' : ''}${nf(Math.abs(d))}</td><td>${r.w_over}</td><td>${r.w_nover}</td></tr>`; }).join('') + '</tbody>';
+}
+function bars(id, key, fmt) {
+  const box = document.getElementById(id); box.innerHTML = '';
+  const D = DATA[state.pol], ys = yearsOf(state.pol).slice().sort((a, b) => a - b);
+  const vals = ys.map(y => D[y][key]);
+  const W = Math.max(300, box.clientWidth), H = 220, m = { t: 18, r: 4, b: 26, l: 32 };
+  const iw = W - m.l - m.r, ih = H - m.t - m.b;
+  const ymax = niceMax(Math.max(...vals, key.endsWith('over') && state.pol === 'PM10' ? 35 : 0) * 1.08);
+  const y = v => m.t + ih - v / ymax * ih;
+  const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': id === 'c-mean' ? 'Słupki: średnie stężenie w kolejnych latach' : 'Słupki: liczba dni powyżej normy w kolejnych latach' }, box);
+  const st = tickStep(ymax);
+  for (let v = 0; v <= ymax; v += st) {
+    el('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: v === 0 ? 'var(--axis)' : 'var(--grid)' }, svg);
+    el('text', { x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end' }, svg).textContent = v;
+  }
+  if (key.endsWith('over') && state.pol === 'PM10') {
+    el('line', { x1: m.l, x2: W - m.r, y1: y(35), y2: y(35), stroke: 'var(--limit)', 'stroke-width': 1.25, 'stroke-dasharray': '4 3' }, svg);
+  }
+  const gw = iw / ys.length, bw = Math.max(3, gw - 2);
+  const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; box.appendChild(tip);
+  ys.forEach((yr, i) => {
+    const v = vals[i], x0 = m.l + gw * i + (gw - bw) / 2, x1 = x0 + bw, top = y(v), base = m.t + ih, r = Math.min(3, bw / 2, base - top);
+    el('path', { d: `M${x0} ${base}V${top + r}Q${x0} ${top} ${x0 + r} ${top}H${x1 - r}Q${x1} ${top} ${x1} ${top + r}V${base}Z`, fill: colorOf(yr) || 'var(--old-b)' }, svg);
+    const show = ys.length <= 12 || i % 2 === (ys.length - 1) % 2;
+    if (show) { const t = el('text', { x: x0 + bw / 2, y: H - 8, 'text-anchor': 'middle' }, svg); t.textContent = "'" + String(yr).slice(2); }
+    if (yr === CY) { const t = el('text', { x: x0 + bw / 2, y: top - 5, 'text-anchor': 'middle' }, svg); t.textContent = fmt(v); t.style.fill = 'var(--ink)'; }
+    const hit = el('rect', { x: m.l + gw * i, y: m.t, width: gw, height: ih, fill: 'transparent' }, svg);
+    const sh = ev => { tip.innerHTML = `<div class="d">${yr}, ${PER()}</div><div class="row"><span>${key.endsWith('mean') ? 'średnia, µg/m³' : 'dni powyżej normy'}</span><b>${fmt(v)}</b></div><div class="row d"><span>stacji</span><span>${D[yr].stations.length}</span></div>`;
+      tip.hidden = false; const bx = box.getBoundingClientRect(), tw = tip.offsetWidth;
+      let left = ev.clientX - bx.left + 12; if (left + tw > bx.width) left = ev.clientX - bx.left - tw - 12;
+      tip.style.left = Math.max(0, left) + 'px'; tip.style.top = Math.max(0, ev.clientY - bx.top - 50) + 'px'; };
+    hit.addEventListener('pointermove', sh); hit.addEventListener('pointerdown', sh); hit.addEventListener('pointerleave', () => tip.hidden = true);
+  });
+}
+
+function renderYearly() {
+  const L = LIMIT[state.pol].v;
+  document.getElementById('h-mean').textContent = `Średnie stężenie ${state.pol}, µg/m³`;
+  document.getElementById('h-over').innerHTML = `Dni ze średnią miejską powyżej ${L} µg/m³` + (state.pol === 'PM10' ? ` <span class="legend" style="display:inline-flex;margin-left:6px"><span><i class="sw limit"></i>limit UE: 35 dni</span></span>` : '');
+  bars('c-mean', KM(), nf); bars('c-over', KO(), v => String(v));
+  document.getElementById('h-year').textContent = state.norm ? `Rok po roku: ${DATA.meta.nwin}, znormalizowane do temperatury` : `Rok po roku: ${PER()}`;
+  document.getElementById('s-year').textContent = state.norm ? `Okres ${DATA.meta.nwin} w każdym roku: tyle obejmują opublikowane dane temperatury IMGW dla roku ${CY}.` : `Ten sam okres w każdym roku, żeby niepełny rok ${CY} dało się porównać z poprzednimi.`;
+  const D = DATA[state.pol], ys = yearsOf(state.pol);
+  const per = `1.01–${LAST[2]}.${String(LAST[1]).padStart(2, '0')}`;
+  document.getElementById('tb-year').innerHTML = `<thead><tr><th>Rok</th><th>Stacji</th><th>Średnia ${per}</th><th>Dni &gt; ${L}, ${per}</th><th>Średnia, cały rok</th><th>Dni &gt; ${L}, cały rok</th><th>Dni z pomiarem</th></tr></thead><tbody>` +
+    ys.map(y => { const r = D[y]; return `<tr><td>${y}</td><td>${r.stations.length}</td><td>${nf(r.ytd_mean)}</td><td>${r.ytd_over}</td><td>${nf(r.full_mean)}</td><td>${r.full_over ?? '–'}</td><td>${r.n}</td></tr>`; }).join('') + '</tbody>';
+}
+
+function renderStations() {
+  const D = DATA[state.pol], L = LIMIT[state.pol].v, c = D[CY].st, p = D[CY - 1].st;
+  const per = `1.01–${LAST[2]}.${String(LAST[1]).padStart(2, '0')}`;
+  document.getElementById('h-st').textContent = `Stacje pomiarowe: ${CY} wobec ${CY - 1}`;
+  document.getElementById('s-st').textContent = `Okres ${per} w obu latach. Średnia i liczba dni ze średnią dobową powyżej ${L} µg/m³ na stacji.` + (state.pol === 'PM10' ? ' Norma UE dopuszcza 35 takich dni w roku.' : '');
+  const names = Object.keys(c).sort((a, b) => c[b].mean - c[a].mean);
+  document.getElementById('tb-st').innerHTML = `<thead><tr><th>Stacja</th><th>Średnia ${CY - 1}</th><th>Średnia ${CY}</th><th>Zmiana</th><th>Dni &gt; ${L}, ${CY - 1}</th><th>Dni &gt; ${L}, ${CY}</th></tr></thead><tbody>` +
+    names.map(s => { const a = c[s], b = p[s]; return `<tr><td>${s.replace('Kraków, ', '')}</td><td>${nf(b?.mean)}</td><td>${nf(a.mean)}</td><td>${b ? deltaChip(a.mean, b.mean, '%') : '–'}</td><td>${b?.over ?? '–'}</td><td>${a.over}${state.pol === 'PM10' && a.over > 35 ? ' <span class="delta up" title="powyżej dopuszczalnych 35 dni">&gt; 35</span>' : ''}</td></tr>`; }).join('') + '</tbody>';
+}
+
+function render() { renderLede(); renderKPIs(); renderChips(); renderDaily(); renderYearly(); renderWinter(); renderNorm(); renderStations(); }
+document.querySelectorAll('[data-pol]').forEach(b => b.addEventListener('click', () => {
+  state.pol = b.dataset.pol; document.querySelectorAll('[data-pol]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  const ys = new Set(yearsOf(state.pol)); state.sel = new Set([...state.sel].filter(y => ys.has(y))); if (!state.sel.size) state.sel = defaultSel(state.pol);
+  render();
+}));
+document.querySelectorAll('[data-sm]').forEach(b => b.addEventListener('click', () => {
+  state.sm = +b.dataset.sm; document.querySelectorAll('[data-sm]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderDaily();
+}));
+document.querySelectorAll('[data-norm]').forEach(b => b.addEventListener('click', () => {
+  state.norm = b.dataset.norm === '1'; document.querySelectorAll('[data-norm]').forEach(x => x.setAttribute('aria-pressed', x === b)); renderKPIs(); renderDaily(); renderYearly();
+}));
+let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { renderDaily(); renderYearly(); renderWinter(); renderNorm(); }, 120); });
+state.sel = defaultSel(state.pol);
+render();
+</script>
