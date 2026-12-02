@@ -36,7 +36,7 @@ web/index.html          gotowa strona
 
 | Tryb | Kiedy | Co pobiera | Czas |
 |---|---|---|---|
-| `daily` | codziennie 04:30 UTC (05:30 zimą, 06:30 latem), po każdym pushu do `main` | GIOŚ: nowe godziny od ostatniej zapisanej, z zakładką 3 dób na spóźnione pomiary. IMGW: tylko miesiące opublikowane od ostatniego pobrania | ~20 s |
+| `daily` | codziennie 04:30 UTC (05:30 zimą, 06:30 latem), po każdym pushu do `main` | GIOŚ: nowe godziny od ostatniej zapisanej, z zakładką 7 dób na spóźnione pomiary. IMGW: tylko miesiące opublikowane od ostatniego pobrania | ~20 s |
 | `full` | 1. dnia miesiąca 03:00 UTC | GIOŚ i IMGW: bieżący i poprzedni rok od nowa, żeby złapać poprawki | ~5 min |
 
 Oba tryby można też uruchomić ręcznie: **Actions → Aktualizacja danych → Run workflow**. Za każdym razem bot:
@@ -80,10 +80,22 @@ Skrypty pobierające domyślnie działają w trybie `daily`. `--mode full` pobie
 ## Metoda
 
 - **Średnia dobowa stacji**: z co najmniej 18 godzin pomiarów. Godzina w danych GIOŚ oznacza koniec okresu uśredniania, więc pomiar z 00:00 należy do poprzedniej doby.
-- **Średnia miejska**: średnia ze stacji, które miały pomiar danego dnia. Liczba stacji zmieniała się w czasie, od 2 w latach 2005–2009 do 8 obecnie. Stacji już zamkniętych nie uwzględniono.
-- **Lata kalendarzowe**: 365 dni, 29 lutego pominięty. Pokazywane są lata z co najmniej 300 dniami pomiarów, więc rok 2004 nie jest uwzględniony.
-- **Normy**: PM10: 50 µg/m³ (norma dobowa UE, dopuszczalne 35 dni w roku). PM2.5: 15 µg/m³ (zalecenie WHO 2021; dobowa norma UE wchodzi dopiero w 2030 r.).
-- **Zimy**: grudzień–luty. Korelację liczono także po usunięciu liniowego trendu wieloletniego.
-- **Normalizacja do temperatury**: model `log(PM) = efekt roku + f(temperatura)`. `f` to wspólna dla wszystkich lat krzywa w przedziałach co 2 °C z interpolacją liniową. Wartość znormalizowana to `PM × exp(f(T typowa dnia) − f(T rzeczywista))`, gdzie temperatura typowa to średnia z lat 2005–(bieżący rok − 1) dla danego dnia roku, wygładzona ±7 dni. Model nie uwzględnia wiatru, inwersji ani opadów.
+- **Indeks miejski** (wartość „dla Krakowa” na wszystkich wykresach): model `log(PM stacji, dzień) = efekt dnia + efekt stacji`, a indeks dnia to `exp(efekt dnia)`, czyli poziom przeciętnej stacji. Dzięki temu porównanie lat nie zależy od tego, które stacje akurat mierzyły. W latach 2005–2009 PM10 mierzyły tylko Al. Krasińskiego (średnio ×1,37 względem przeciętnej stacji) i Bulwarowa, a obecnie mierzy 8 stacji. Indeks zakłada stały w czasie stosunek stężeń między stacjami. Stacji już zamkniętych w danych nie ma, bo API zwraca tylko stacje czynne.
+- **Lata kalendarzowe**: 365 dni, 29 lutego pominięty. Pokazywane są lata, w których indeks ma co najmniej 300 dni, więc rok 2004 nie jest uwzględniony.
+- **Przekroczenia**: liczone dla każdej stacji osobno, tak jak w normie UE, na średnich dobowych bez zaokrągleń. Pokazujemy najgorszą stację spośród tych, które mają pomiary w co najmniej 75% dni okresu. Ten sam próg pokrycia obowiązuje w tabeli stacji. Liczby pochodzą z automatycznych pomiarów godzinowych i mogą się różnić od oficjalnej oceny GIOŚ, opartej na metodzie referencyjnej.
+- **Normy**:
+  - PM10: 50 µg/m³ (norma dobowa UE, najwyżej 35 dni w roku na stacji).
+  - Od 2030 r. (dyrektywa 2024/2881): PM10 45 µg/m³ i PM2.5 25 µg/m³, każdy najwyżej 18 dni w roku.
+  - Dla PM2.5 próg 15 µg/m³ to zalecenie dobowe WHO 2021, które dopuszcza 3–4 dni przekroczeń w roku.
+- **Zimy**: grudzień–luty. Zależność od temperatury liczona na zmianach z zimy na zimę: różnica średniej temperatury a zmiana logarytmu stężenia. Taka miara nie zależy od wieloletniego spadku emisji, także skokowego po zakazie palenia węglem i drewnem (wrzesień 2019). Przedział ufności 95% z transformacji Fishera.
+- **Okresy porównań** to sezony grzewcze: 2005/06–2012/13, 2013/14–2018/19 i od 2019/20, pierwszego sezonu po zakazie.
+- **Normalizacja do temperatury**:
+  - Model: `log(indeks) = efekt roku + sezon + b(dzień roku) × odchylenie temperatury od normy`. Sezon to 3 harmoniki dnia roku, a `b` zmienia się płynnie w ciągu roku (2 harmoniki).
+  - Efekt roku przejmuje spadek emisji, a sezon typowy cykl roczny, więc `b` mierzy tylko wpływ dnia cieplejszego lub chłodniejszego niż zwykle. Zimą `b` jest ujemne (około −7% na 1 °C w styczniu), latem dodatnie (około +8% w sierpniu).
+  - Norma temperatury to średnia z lat 2005–(bieżący rok − 1) dla danego dnia roku, wygładzona ±7 dni.
+  - Wartość znormalizowana to `indeks × exp(−b × odchylenie)`. Przekroczenia znormalizowane liczone są tak samo, na znormalizowanych wartościach stacji.
+  - Strona podaje R² trzech modeli: sam rok, rok z sezonem i pełny model, żeby było widać, ile wnosi sama temperatura.
+  - Model nie uwzględnia wiatru, inwersji ani opadów.
+- **Wygładzanie** na wykresie dziennym: średnia krocząca z dokładnie 7 albo 30 dni, liczona tylko dla dni z pomiarem. Linia nie wychodzi poza ostatni pomiar.
 
 To analiza robocza, a nie oficjalna metoda GIOŚ. Wyniki warto zweryfikować przed publicznym użyciem.

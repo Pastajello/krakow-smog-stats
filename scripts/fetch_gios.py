@@ -7,7 +7,7 @@ Wynik:
 Plik roku Y obejmuje godziny od Y-01-01 01:00 do Y+1-01-01 00:00, czyli pełne doby roku Y.
 
 Tryby:
-    python3 scripts/fetch_gios.py                     # daily: dopisuje nowe godziny (od ostatniej zapisanej minus 3 doby)
+    python3 scripts/fetch_gios.py                     # daily: dopisuje nowe godziny (od ostatniej zapisanej minus 7 dób)
     python3 scripts/fetch_gios.py --mode full         # full: bieżący i poprzedni rok od nowa (łapie poprawki GIOŚ) + brakujące lata
     python3 scripts/fetch_gios.py --mode full --refresh 2023 2024   # wskazane lata od nowa
 
@@ -29,7 +29,7 @@ CITY = 'Kraków'
 POLLUTANTS = ('PM10', 'PM2.5')
 DATA_KEY = 'Lista archiwalnych wyników pomiarów'
 FMT = '%Y-%m-%d %H:%M:%S'
-OVERLAP = dt.timedelta(days=3)   # tryb daily: pobierz ponownie ostatnie doby (spóźnione godziny)
+OVERLAP = dt.timedelta(days=7)   # tryb daily: pobierz ponownie ostatnie doby (spóźnione godziny); starsze poprawki łapie tryb full
 
 
 def get(url, tries=6):
