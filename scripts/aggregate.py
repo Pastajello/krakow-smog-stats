@@ -13,7 +13,6 @@ Użycie:
 import argparse
 import csv
 import datetime as dt
-import io
 import json
 import math
 import statistics
@@ -24,7 +23,6 @@ ROOT = Path(__file__).resolve().parent.parent
 LIM = {'PM10': 50, 'PM2.5': 15}          # PM10: norma dobowa UE; PM2.5: zalecenie WHO 2021
 FIRST_YEAR = 2004
 MIN_DAYS = 300                            # rok pokazywany, jeśli ma tyle dni z pomiarem
-IMGW_STATION = '350190566'                # Kraków-Balice
 PERIOD_STARTS = [2005, 2013, 2020]        # okresy do porównań zależności od temperatury
 
 
@@ -44,21 +42,22 @@ def mean(a, nd=2):
 
 # ---------- 1-2. PM ----------
 def pm_years(last):
-    seen, hours = set(), defaultdict(lambda: defaultdict(list))
-    for f in sorted((ROOT / 'raw' / 'gios').glob('h_*.json')):
-        for r in json.loads(f.read_text()):
-            code = r['Kod stanowiska']
-            if r['Wartość'] is None or not code.endswith('-1g'):   # tylko automatyczne pomiary godzinowe
-                continue
-            k = (code, r['Data'])
-            if k in seen:
-                continue
-            seen.add(k)
-            pol = 'PM2.5' if '-PM2.5-' in code else 'PM10'
-            t = dt.datetime.strptime(r['Data'], '%Y-%m-%d %H:%M:%S') - dt.timedelta(hours=1)
-            if t.date() > last:
-                continue
-            hours[(pol, r['Nazwa stacji'])][t.date()].append(r['Wartość'])
+    gios = ROOT / 'data' / 'raw' / 'gios'
+    with open(gios / 'stacje.csv', encoding='utf-8') as f:
+        names = {r['kod_stacji']: r['nazwa'] for r in csv.DictReader(f)}
+    hours = defaultdict(lambda: defaultdict(list))
+    for path in sorted(gios.glob('pm_*.csv')):
+        with open(path, encoding='utf-8') as f:
+            rd = csv.reader(f)
+            codes = next(rd)[1:]   # tylko automatyczne pomiary godzinowe (-1g)
+            keys = [('PM2.5' if '-PM2.5-' in c else 'PM10', names.get(c.split('-')[0], c.split('-')[0])) for c in codes]
+            for row in rd:
+                t = dt.datetime.strptime(row[0], '%Y-%m-%d %H:%M:%S') - dt.timedelta(hours=1)
+                if t.date() > last:
+                    continue
+                for k, v in zip(keys, row[1:]):
+                    if v != '':
+                        hours[k][t.date()].append(float(v))
     cut = (last.month, last.day)
     res = {}
     for pol in ('PM10', 'PM2.5'):
@@ -92,15 +91,8 @@ def pm_years(last):
 
 # ---------- 3. temperatura ----------
 def temperatures():
-    T = {}
-    for f in sorted((ROOT / 'raw' / 'imgw' / 'csv').glob('s_d_*.csv')):
-        if f.name.startswith('s_d_t_'):
-            continue
-        for r in csv.reader(io.open(f, encoding='cp1250')):
-            if r[0] != IMGW_STATION or r[10].strip() == '8':   # status 8 = brak pomiaru
-                continue
-            T.setdefault(dt.date(int(r[2]), int(r[3]), int(r[4])), float(r[9]))
-    return T
+    with open(ROOT / 'data' / 'raw' / 'imgw' / 'krakow_balice.csv', encoding='utf-8') as f:
+        return {dt.date.fromisoformat(r['data']): float(r['tsr']) for r in csv.DictReader(f) if r['tsr'] != ''}
 
 
 def detrend(xs, v):

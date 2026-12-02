@@ -2,31 +2,53 @@
 
 Stężenia pyłu PM10 i PM2.5 w Krakowie od 2005 r. porównane rok do roku, zestawione z temperaturą i znormalizowane do temperatury.
 
-Wynik to jedna strona HTML, `web/index.html`, z danymi wbudowanymi w plik. Działa bez serwera: wystarczy ją otworzyć w przeglądarce.
+Wynik to jedna strona HTML, `web/index.html`, z danymi wbudowanymi w plik. Działa bez serwera: wystarczy ją otworzyć w przeglądarce. Codzienny bot publikuje ją też na GitHub Pages.
 
 ## Źródła danych
 
-| Dane | Źródło | Zakres |
+| Dane | Źródło | Plik w repozytorium |
 |---|---|---|
-| PM10, PM2.5: automatyczne pomiary godzinowe (`-1g`) ze wszystkich obecnie działających stacji w Krakowie | GIOŚ, API Państwowego Monitoringu Środowiska: `https://api.gios.gov.pl/pjp-api/v1/rest` | od 2004 r. |
-| Średnia dobowa temperatura powietrza, stacja synoptyczna Kraków-Balice (kod 566) | IMGW-PIB, dane publiczne: `https://danepubliczne.imgw.pl` | od 2004 r. |
+| PM10, PM2.5: automatyczne pomiary godzinowe (`-1g`) ze wszystkich obecnie działających stacji w Krakowie | GIOŚ, API Państwowego Monitoringu Środowiska: `https://api.gios.gov.pl/pjp-api/v1/rest` | `data/raw/gios/pm_<rok>.csv`, `data/raw/gios/stacje.csv` |
+| Dane dobowe stacji synoptycznej Kraków-Balice: temperatura, opad, pokrywa śnieżna | IMGW-PIB, dane publiczne: `https://danepubliczne.imgw.pl` | `data/raw/imgw/krakow_balice.csv` |
 
-Dane GIOŚ z bieżącego roku mogą być jeszcze niezweryfikowane. IMGW publikuje dane dobowe z opóźnieniem około miesiąca.
+- **Pliki PM**: kolumna `czas` (koniec godziny pomiaru, CET, jak w API) i po jednej kolumnie na stanowisko (kod GIOŚ, µg/m³). Plik roku Y zawiera godziny od Y-01-01 01:00 do Y+1-01-01 00:00. W dniu zmiany czasu na letni API podaje godzinę 03:00 dwa razy, a 02:00 wcale; pierwszy z tych rekordów zapisujemy jako 02:00.
+- **Plik IMGW**: kolumny `data, tmax, tmin, tsr` (°C), `opad_mm`, `snieg_cm`. Puste pole oznacza brak pomiaru.
+
+Dane GIOŚ z bieżącego roku mogą być jeszcze niezweryfikowane. IMGW publikuje dane dobowe z opóźnieniem około miesiąca, więc wartości znormalizowane do temperatury kończą się na ostatnim opublikowanym dniu.
 
 ## Struktura
 
 ```
-scripts/fetch_gios.py   pobiera pomiary PM do raw/gios/
-scripts/fetch_imgw.py   pobiera i rozpakowuje dane IMGW do raw/imgw/
-scripts/aggregate.py    liczy wszystkie zestawienia -> data/krakow.json
+data/raw/               surowe dane (CSV, ~13 MB)
+data/krakow.json        przetworzone zestawienia dla strony
+scripts/fetch_gios.py   pobiera pomiary PM -> data/raw/gios/
+scripts/fetch_imgw.py   pobiera dane IMGW -> data/raw/imgw/
+scripts/aggregate.py    liczy zestawienia -> data/krakow.json
 scripts/build_page.py   wstawia dane do web/template.html -> web/index.html
-data/krakow.json        przetworzone dane (w repozytorium)
 web/template.html       strona bez danych (placeholder __DATA__)
 web/index.html          gotowa strona
-raw/                    surowe pobrane dane (~165 MB, poza gitem)
+.github/workflows/update.yml  codzienny bot
 ```
 
-## Aktualizacja
+## Codzienny bot (GitHub Actions)
+
+`.github/workflows/update.yml` uruchamia się codziennie o 04:30 UTC (05:30 czasu zimowego, 06:30 letniego), a także ręcznie z zakładki **Actions** i po każdym pushu do `main`. Bot:
+
+1. pobiera od nowa bieżący rok z GIOŚ (w styczniu także poprzedni) i najnowsze pliki IMGW,
+2. przelicza zestawienia do wczoraj (pełne doby) i buduje stronę,
+3. commituje zmiany w `data/` i `web/`, jeśli pojawiły się nowe dane,
+4. publikuje `web/index.html` na GitHub Pages.
+
+Dzisiejsza doba trafia na wykres następnego ranka, bo średnia dobowa wymaga co najmniej 18 godzin pomiarów.
+
+Jednorazowa konfiguracja w ustawieniach repozytorium na GitHubie:
+
+- **Settings → Pages → Build and deployment → Source: GitHub Actions**,
+- **Settings → Actions → General → Workflow permissions: Read and write permissions**, jeśli bot nie może zrobić pusha.
+
+GitHub Pages w repozytorium prywatnym wymaga płatnego planu. W darmowym planie repozytorium musi być publiczne.
+
+## Ręczna aktualizacja
 
 Wymaga Pythona 3.10+ i `curl`. Bez dodatkowych pakietów.
 
@@ -46,7 +68,7 @@ python3 scripts/aggregate.py
 python3 scripts/build_page.py
 ```
 
-`fetch_gios.py` pobiera tylko brakujące lata, a bieżący rok zawsze od nowa. Pełne pierwsze pobranie trwa kilkanaście minut. `aggregate.py` przyjmuje `--last RRRR-MM-DD` (ostatni pełny dzień); domyślnie bierze wczorajszy dzień.
+`fetch_gios.py` pobiera brakujące lata oraz bieżący rok; `--refresh 2024 2025` pobiera wskazane lata od nowa (przydatne po rocznej weryfikacji danych przez GIOŚ). `aggregate.py` przyjmuje `--last RRRR-MM-DD` (ostatni pełny dzień); domyślnie bierze wczorajszy dzień.
 
 ## Metoda
 
