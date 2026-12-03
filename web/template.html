@@ -9,12 +9,12 @@
 <style>
 /* Layout: one monitoring sheet — controls, headline numbers, multi-year daily overlay, annual means, tables. */
 :root {
-  /* Paleta Color Hunt f8f0e5 eadbc8 dac0a3 102c57 (jasne odcienie przyciemnione do kontrastu z tłem) */
+  /* Tło i tekst z palety Color Hunt f8f0e5 eadbc8 dac0a3 102c57; serie: granat/krem + terakota, morski, ochra, śliwka */
   --page: #faf4ed; --surface: #fdfbf8; --ink: #102c57; --ink-2: #6f7f97; --grid: #e5e6e8; --axis: #c2c7d0;
   --line: #e1e2e5; --limit: #dc3c3d; --up: #b3261e; --down: #006c10;
-  --y0: #a7abb3; --y1: #a9a6a6; --y2: #b2a294; --y3: #102c57; --y4: #41536f;
-  --old-a: #c9cdd3; --old-b: #7d838c;
-  --cold: #257de0; --warm: #ec4647; --mid: #e3e5e8; --p0: #b2a294; --p1: #a9a6a6; --p2: #a7abb3;
+  --y0: #102c57; --y1: #c0532a; --y2: #1f8a80; --y3: #b8860b; --y4: #8a5a9e;
+  --old-a: #d3cbbf; --old-b: #8c8478;
+  --cold: #257de0; --warm: #ec4647; --mid: #e3e5e8; --p0: #c9a97f; --p1: #6f86a6; --p2: #102c57;
   --f-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -22,13 +22,13 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --page: #0e1829; --surface: #152031; --ink: #efeeee; --ink-2: #989ca2; --grid: #2b3544; --axis: #4c5460;
   --line: #2f3948; --limit: #eb6263; --up: #f08a80; --down: #53c556;
-  --y0: #f8f0e5; --y1: #eadbc8; --y2: #dac0a3; --y3: #485c7d; --y4: #5e6c82; --old-a: #3a3e44; --old-b: #7a8089;
-  --cold: #338ced; --warm: #eb6263; --mid: #3a3e44; --p0: #dac0a3; --p1: #eadbc8; --p2: #f8f0e5; color-scheme: dark } }
+  --y0: #f8f0e5; --y1: #ee8a5f; --y2: #4fc2b4; --y3: #e6b84a; --y4: #b693d6; --old-a: #384356; --old-b: #7c8799;
+  --cold: #338ced; --warm: #eb6263; --mid: #3a3e44; --p0: #7d6a52; --p1: #b49d7e; --p2: #f8f0e5; color-scheme: dark } }
 :root[data-theme="dark"] {
   --page: #0e1829; --surface: #152031; --ink: #efeeee; --ink-2: #989ca2; --grid: #2b3544; --axis: #4c5460;
   --line: #2f3948; --limit: #eb6263; --up: #f08a80; --down: #53c556;
-  --y0: #f8f0e5; --y1: #eadbc8; --y2: #dac0a3; --y3: #485c7d; --y4: #5e6c82; --old-a: #3a3e44; --old-b: #7a8089;
-  --cold: #338ced; --warm: #eb6263; --mid: #3a3e44; --p0: #dac0a3; --p1: #eadbc8; --p2: #f8f0e5; color-scheme: dark }
+  --y0: #f8f0e5; --y1: #ee8a5f; --y2: #4fc2b4; --y3: #e6b84a; --y4: #b693d6; --old-a: #384356; --old-b: #7c8799;
+  --cold: #338ced; --warm: #eb6263; --mid: #3a3e44; --p0: #7d6a52; --p1: #b49d7e; --p2: #f8f0e5; color-scheme: dark }
 :root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
 [hidden] { display: none !important; }
 *, *::before, *::after { box-sizing: border-box; }
@@ -343,7 +343,7 @@ function renderDaily() {
   const x = i => m.l + i / 364 * iw, y = v => m.t + ih - v / ymax * ih, yt = v => m.t + ih2 - (v - tmin) / (tmax - tmin) * ih2;
   const mk = (h, label) => el('svg', { viewBox: `0 0 ${W} ${h}`, role: 'img', 'aria-label': label }, box);
   const svg = mk(H, `Wykres liniowy stężenia ${PN(state.pol)} według dnia roku dla lat ${sel.join(', ')}`);
-  const cap = document.createElement('div'); cap.className = 'cap'; cap.innerHTML = `Średnia temperatura powietrza, °C (IMGW, Kraków-Balice), te same lata i to samo wygładzanie. <span style="white-space:nowrap"><i class="sw" style="background:var(--ink);height:2px;vertical-align:middle"></i> typowa temperatura dnia (średnia 2005–${CY - 1})</span>`; box.appendChild(cap);
+  const cap = document.createElement('div'); cap.className = 'cap'; cap.innerHTML = `Średnia temperatura powietrza, °C (IMGW, Kraków-Balice), te same lata i to samo wygładzanie. <span style="white-space:nowrap"><i class="sw" style="height:0;border-top:2px dashed var(--ink-2);vertical-align:middle"></i> typowa temperatura dnia (średnia 2005–${CY - 1})</span>`; box.appendChild(cap);
   const svg2 = mk(H2, `Wykres liniowy temperatury według dnia roku dla lat ${sel.join(', ')}`);
   const st = tickStep(ymax);
   for (let v = 0; v <= ymax; v += st) {
@@ -360,7 +360,7 @@ function renderDaily() {
   } }));
   el('line', { x1: m.l, x2: W - m.r, y1: y(lim.v), y2: y(lim.v), stroke: 'var(--limit)', 'stroke-width': 1.5, 'stroke-dasharray': '5 4' }, svg);
   const lines = el('g', {}, svg), lines2 = el('g', {}, svg2);
-  el('path', { d: DATA.TREF.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + yt(v).toFixed(1)).join(''), fill: 'none', stroke: 'var(--ink)', 'stroke-width': 2, 'stroke-dasharray': '1 0', opacity: .8 }, svg2);
+  el('path', { d: DATA.TREF.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + yt(v).toFixed(1)).join(''), fill: 'none', stroke: 'var(--ink-2)', 'stroke-width': 2, 'stroke-dasharray': '6 4' }, svg2);
   const path = (arr, f) => { let s = '', pen = false; arr.forEach((v, i) => { if (v == null) { pen = false; return; } s += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + f(v).toFixed(1); pen = true; }); return s; };
   const tpaths = {};
   sel.forEach(yr => {
