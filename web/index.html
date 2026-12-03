@@ -9,25 +9,26 @@
 <style>
 /* Layout: one monitoring sheet — controls, headline numbers, multi-year daily overlay, annual means, tables. */
 :root {
-  --page: #f5f6f8; --surface: #ffffff; --ink: #191b1f; --ink-2: #5f6570; --grid: #e6e8ec; --axis: #c2c6cc;
-  --line: rgba(11,15,25,0.10); --limit: #dc3c3d; --up: #b3261e; --down: #006c10;
-  --y0: #257de0; --y1: #f47230; --y2: #00b894; --y3: #f2a600; --y4: #ee7fac;
+  /* Paleta Color Hunt f8f0e5 eadbc8 dac0a3 102c57 (jasne odcienie przyciemnione do kontrastu z tłem) */
+  --page: #faf4ed; --surface: #fdfbf8; --ink: #102c57; --ink-2: #6f7f97; --grid: #e5e6e8; --axis: #c2c7d0;
+  --line: #e1e2e5; --limit: #dc3c3d; --up: #b3261e; --down: #006c10;
+  --y0: #a7abb3; --y1: #a9a6a6; --y2: #b2a294; --y3: #102c57; --y4: #41536f;
   --old-a: #c9cdd3; --old-b: #7d838c;
-  --cold: #257de0; --warm: #ec4647; --mid: #e3e5e8; --p0: #b0a3f2; --p1: #7a5fe6; --p2: #3f25a8;
+  --cold: #257de0; --warm: #ec4647; --mid: #e3e5e8; --p0: #b2a294; --p1: #a9a6a6; --p2: #a7abb3;
   --f-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --f-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --page: #0d0e10; --surface: #17191c; --ink: #eceef1; --ink-2: #9aa0a8; --grid: #2a2d32; --axis: #464a51;
-  --line: rgba(255,255,255,0.10); --limit: #eb6263; --up: #f08a80; --down: #53c556;
-  --y0: #338ced; --y1: #e76624; --y2: #00a888; --y3: #d28e05; --y4: #e24d8b; --old-a: #3a3e44; --old-b: #7a8089;
-  --cold: #338ced; --warm: #eb6263; --mid: #3a3e44; --p0: #4b3c9a; --p1: #7f68e8; --p2: #c9bdfb; color-scheme: dark } }
+  --page: #0e1829; --surface: #152031; --ink: #efeeee; --ink-2: #989ca2; --grid: #2b3544; --axis: #4c5460;
+  --line: #2f3948; --limit: #eb6263; --up: #f08a80; --down: #53c556;
+  --y0: #f8f0e5; --y1: #eadbc8; --y2: #dac0a3; --y3: #485c7d; --y4: #5e6c82; --old-a: #3a3e44; --old-b: #7a8089;
+  --cold: #338ced; --warm: #eb6263; --mid: #3a3e44; --p0: #dac0a3; --p1: #eadbc8; --p2: #f8f0e5; color-scheme: dark } }
 :root[data-theme="dark"] {
-  --page: #0d0e10; --surface: #17191c; --ink: #eceef1; --ink-2: #9aa0a8; --grid: #2a2d32; --axis: #464a51;
-  --line: rgba(255,255,255,0.10); --limit: #eb6263; --up: #f08a80; --down: #53c556;
-  --y0: #338ced; --y1: #e76624; --y2: #00a888; --y3: #d28e05; --y4: #e24d8b; --old-a: #3a3e44; --old-b: #7a8089;
-  --cold: #338ced; --warm: #eb6263; --mid: #3a3e44; --p0: #4b3c9a; --p1: #7f68e8; --p2: #c9bdfb; color-scheme: dark }
+  --page: #0e1829; --surface: #152031; --ink: #efeeee; --ink-2: #989ca2; --grid: #2b3544; --axis: #4c5460;
+  --line: #2f3948; --limit: #eb6263; --up: #f08a80; --down: #53c556;
+  --y0: #f8f0e5; --y1: #eadbc8; --y2: #dac0a3; --y3: #485c7d; --y4: #5e6c82; --old-a: #3a3e44; --old-b: #7a8089;
+  --cold: #338ced; --warm: #eb6263; --mid: #3a3e44; --p0: #dac0a3; --p1: #eadbc8; --p2: #f8f0e5; color-scheme: dark }
 :root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
 [hidden] { display: none !important; }
 *, *::before, *::after { box-sizing: border-box; }
