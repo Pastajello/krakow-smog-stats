@@ -1,15 +1,18 @@
 """Liczy wszystkie zestawienia dla strony i zapisuje data/krakow.json.
 
 Kroki:
- 1. Średnie dobowe PM10/PM2.5 dla każdej stacji (min. 18 godzin pomiarów).
+ 1. Średnie dobowe PM10, PM2.5 i NO2 dla każdej stacji (min. 18 godzin pomiarów).
  2. Indeks miejski z poprawką na skład stacji: log(PM stacji, dzień) = efekt dnia + efekt stacji.
     Wartość miejska dnia = exp(efekt dnia), czyli poziom „przeciętnej stacji”, porównywalny niezależnie od tego,
     które stacje akurat mierzyły.
  3. Lata kalendarzowe (365 dni, 29 lutego pominięty): średnie od 1.01 do ostatniego dnia, dni powyżej progu
     na najgorszej stacji (normy UE dotyczą każdej stacji osobno).
  4. Temperatura IMGW (Kraków-Balice): zimy (gru–lut), korelacja zmian z zimy na zimę, stężenie wg temperatury dnia.
- 5. Normalizacja do temperatury: log(PM) = efekt roku + sezon (harmoniki) + b(dzień roku) × odchylenie temperatury
-    od normy. Wartość znormalizowana usuwa tylko część zależną od odchylenia.
+ 5. Korekta o pogodę: log(indeks) = efekt roku + sezon (harmoniki) + Σ b_k(dzień roku) × odchylenie_k od normy
+    dla temperatury, wiatru i opadu (średnia z dnia pomiaru i poprzedniego). Wartość skorygowana usuwa tylko
+    część zależną od odchyleń pogody.
+ 6. Zakaz palenia węglem (od 1.09.2019): nadwyżka sezonu grzewczego (lis–mar) nad latem (maj–wrz) na wartościach
+    skorygowanych o pogodę, przed i po zakazie.
 
 Użycie:
     python3 scripts/aggregate.py                      # ostatni pełny dzień = wczoraj
@@ -24,11 +27,23 @@ from collections import defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LIM = {'PM10': 50, 'PM2.5': 15}          # PM10: norma dobowa UE (35 dni/rok na stacji); PM2.5: zalecenie dobowe WHO 2021
+POLS = ('PM10', 'PM2.5', 'NO2')
+KEY = {'PM10': 'pm10', 'PM2.5': 'pm25', 'NO2': 'no2'}
+LIM = {'PM10': 50, 'PM2.5': 15, 'NO2': 25}  # PM10: norma dobowa UE (35 dni/rok na stacji); PM2.5, NO2: zalecenia dobowe WHO 2021
 FIRST_YEAR = 2004
 MIN_DAYS = 300                            # rok pokazywany, jeśli indeks ma tyle dni
 COVERAGE = 0.75                           # stacja w zestawieniach okresu: pomiary w co najmniej 75% dni
 PERIOD_STARTS = [2005, 2013, 2019]        # sezony grzewcze (rok startu); 2019/20 = pierwszy sezon po zakazie palenia węglem
+BAN = 2019                                # pierwszy sezon grzewczy po zakazie
+# zmienne pogodowe: (nazwa, liczba wyrazów harmonicznych nachylenia, wygładzenie normy ± dni)
+COVS = (('T', 5, 7), ('W', 5, 15), ('P', 3, 15))
+WIND_MIN = 0.5                            # m/s; słabszy wiatr traktujemy jak 0,5 (logarytm)
+T975 = [12.71, 4.30, 3.18, 2.78, 2.57, 2.45, 2.36, 2.31, 2.26, 2.23, 2.20, 2.18, 2.16, 2.14, 2.13, 2.12, 2.11, 2.10, 2.09,
+        2.09, 2.08, 2.07, 2.07, 2.06, 2.06, 2.06, 2.05, 2.05, 2.05, 2.04]   # kwantyl 0,975 rozkładu t, df = 1..30
+
+
+def tcrit(df):
+    return T975[min(max(int(df), 1), 30) - 1] if df <= 30 else 2.0
 
 
 def doy_dates(y):
@@ -89,11 +104,11 @@ def station_daily(last):
     with open(gios / 'stacje.csv', encoding='utf-8') as f:
         names = {r['kod_stacji']: r['nazwa'] for r in csv.DictReader(f)}
     hours = defaultdict(lambda: defaultdict(list))
-    for path in sorted(gios.glob('pm_*.csv')):
+    for path in sorted(gios.glob('pm_*.csv')) + sorted(gios.glob('no2_*.csv')):
         with open(path, encoding='utf-8') as f:
             rd = csv.reader(f)
-            codes = next(rd)[1:]   # tylko automatyczne pomiary godzinowe (-1g)
-            keys = [('PM2.5' if '-PM2.5-' in c else 'PM10', names.get(c.split('-')[0], c.split('-')[0])) for c in codes]
+            codes = next(rd)[1:]   # kod stanowiska: <stacja>-<wskaźnik>-1g (tylko automatyczne pomiary godzinowe)
+            keys = [(c.split('-')[1], names.get(c.split('-')[0], c.split('-')[0])) for c in codes]
             for row in rd:
                 t = dt.datetime.strptime(row[0], '%Y-%m-%d %H:%M:%S') - dt.timedelta(hours=1)
                 if t.date() > last:
@@ -102,7 +117,7 @@ def station_daily(last):
                     if v != '':
                         hours[k][t.date()].append(float(v))
     out = {}
-    for pol in ('PM10', 'PM2.5'):
+    for pol in POLS:
         out[pol] = {s: {d: sum(v) / len(v) for d, v in hours[(pol, s)].items() if len(v) >= 18}
                     for (p, s) in hours if p == pol}
     return out
@@ -146,7 +161,7 @@ def window_stats(daily, dates, lim):
 def pm_years(last, daily_all):
     cut = (last.month, last.day)
     res, meta_st = {}, {}
-    for pol in ('PM10', 'PM2.5'):
+    for pol in POLS:
         daily = daily_all[pol]
         idx, eff = city_index(daily)
         meta_st[pol] = eff
@@ -177,9 +192,13 @@ def pm_years(last, daily_all):
 
 
 # ---------- 4. temperatura ----------
-def temperatures():
+def weather():
+    """IMGW Kraków-Balice: {dzień: (temperatura średnia °C, wiatr m/s, opad mm)}, None = brak pomiaru."""
+    out = {}
     with open(ROOT / 'data' / 'raw' / 'imgw' / 'krakow_balice.csv', encoding='utf-8') as f:
-        return {dt.date.fromisoformat(r['data']): float(r['tsr']) for r in csv.DictReader(f) if r['tsr'] != ''}
+        for r in csv.DictReader(f):
+            out[dt.date.fromisoformat(r['data'])] = tuple(float(r[k]) if r.get(k) else None for k in ('tsr', 'wiatr_ms', 'opad_mm'))
+    return out
 
 
 def corr(x, y):
@@ -192,7 +211,7 @@ def corr(x, y):
 def winters(A, T, last):
     years = sorted(A['PM10'])
     A['T'] = {y: [T.get(d) for d in doy_dates(y)] for y in years}
-    PM = {pol: {d: x for y, v in A[pol].items() for d, x in zip(doy_dates(y), v['s']) if x is not None} for pol in ('PM10', 'PM2.5')}
+    PM = {pol: {d: x for y, v in A[pol].items() for d, x in zip(doy_dates(y), v['s']) if x is not None} for pol in POLS}
     W = []
     for y in range(years[0], last.year + 1):
         end = dt.date(y + 1, 3, 1) - dt.timedelta(days=1)
@@ -200,19 +219,21 @@ def winters(A, T, last):
             continue
         ds = [dt.date(y, 12, 1) + dt.timedelta(days=i) for i in range((end - dt.date(y, 12, 1)).days + 1)]
         t = [T.get(d) for d in ds]
-        p10 = [PM['PM10'].get(d) for d in ds]; p25 = [PM['PM2.5'].get(d) for d in ds]
-        if sum(x is None for x in t) > 5 or sum(x is not None for x in p10) < 80:
+        v = {pol: [PM[pol].get(d) for d in ds] for pol in POLS}
+        if sum(x is None for x in t) > 5 or sum(x is not None for x in v['PM10']) < 80:
             continue
-        W.append({'w': f'{y}/{str(y + 1)[2:]}', 'y': y, 't': mean(t, 2), 'frost': sum(1 for x in t if x is not None and x < 0),
-                  'pm10': mean(p10, 2), 'pm25': mean(p25, 2) if sum(x is not None for x in p25) >= 80 else None,
-                  'over50': sum(1 for x in p10 if x is not None and x > 50)})
+        w = {'w': f'{y}/{str(y + 1)[2:]}', 'y': y, 't': mean(t, 2), 'frost': sum(1 for x in t if x is not None and x < 0),
+             'over50': sum(1 for x in v['PM10'] if x is not None and x > 50)}
+        for pol in POLS:
+            w[KEY[pol]] = mean(v[pol], 2) if sum(x is not None for x in v[pol]) >= 80 else None
+        W.append(w)
     A['W'] = W
     starts = PERIOD_STARTS + [season_of(last) + 1]
     periods = [(starts[i], starts[i + 1] - 1) for i in range(len(PERIOD_STARTS))]
     A['PERIODS'] = [{'a': a, 'b': b, 'label': f'{a}/{str(a + 1)[2:]}–{b}/{str(b + 1)[2:]}'} for a, b in periods]
     # zmiany z zimy na zimę: odporne na wieloletni spadek emisji (także skokowy, np. zakaz palenia węglem 2019)
     A['meta']['winter'] = {}
-    for pol, key in (('PM10', 'pm10'), ('PM2.5', 'pm25')):
+    for pol, key in KEY.items():
         ws = [w for w in W if w[key] is not None]
         pairs = [(b['t'] - a['t'], math.log(b[key] / a[key])) for a, b in zip(ws, ws[1:]) if b['y'] == a['y'] + 1]
         r, slope = corr([p[0] for p in pairs], [p[1] for p in pairs])
@@ -227,7 +248,7 @@ def winters(A, T, last):
                                     'period_slopes': [round(s, 2) if s is not None else None for s in per]}
     bins = [(-99, -5), (-5, 0), (0, 5), (5, 10), (10, 99)]
     A['BIN'] = {}
-    for pol in ('PM10', 'PM2.5'):
+    for pol in POLS:
         out = []
         for p in A['PERIODS']:
             row = []
@@ -239,19 +260,44 @@ def winters(A, T, last):
     A['meta']['t_last'] = max(T).isoformat()
 
 
-# ---------- 5. normalizacja ----------
-def harm(i):
+# ---------- 5. korekta o pogodę ----------
+def harmonics(i, n):
     th = 2 * math.pi * i / 365
-    return th
+    return [1.0, math.cos(th), math.sin(th), math.cos(2 * th), math.sin(2 * th)][:n]
 
 
-def normalize(A, last, daily_all):
-    years = sorted(A['PM10']); T = A['T']
-    raw = [sum(v) / len(v) for v in ([T[y][i] for y in years if y < last.year and T[y][i] is not None] for i in range(365))]
-    A['TREF'] = [round(sum(raw[(i + k) % 365] for k in range(-7, 8)) / 15, 2) for i in range(365)]
-    TREF = A['TREF']
-    t_last = dt.date.fromisoformat(A['meta']['t_last'])
-    # okno porównań: od 1.01 do ostatniego dnia z PM i temperaturą w bieżącym roku (brak, jeśli IMGW nie ma jeszcze tego roku)
+def weather_anomalies(A, last, met):
+    """Odchylenia pogody od normy dla dnia roku: {(rok, i): [T, W, P]}.
+
+    Każda zmienna to średnia z dnia pomiaru i dnia poprzedniego (smog narasta przez kilka dni):
+    T = temperatura °C, W = ln(wiatr m/s), P = ln(1 + opad mm). Norma: średnia z lat do roku bieżącego − 1
+    dla danego dnia roku, wygładzona.
+    """
+    tr = (lambda v: v, lambda v: math.log(max(v, WIND_MIN)), math.log1p)
+    raw = {}
+    for y in range(FIRST_YEAR, last.year + 1):
+        for i, d in enumerate(doy_dates(y)):
+            a, b = met.get(d), met.get(d - dt.timedelta(days=1))
+            if a and b and None not in a and None not in b:
+                raw[(y, i)] = [(f(a[k]) + f(b[k])) / 2 for k, f in enumerate(tr)]
+    clim = []
+    for k, (_, _, sm) in enumerate(COVS):
+        c = [[] for _ in range(365)]
+        for (y, i), v in raw.items():
+            if y < last.year:
+                c[i].append(v[k])
+        c = [sum(x) / len(x) for x in c]
+        clim.append([sum(c[(i + j) % 365] for j in range(-sm, sm + 1)) / (2 * sm + 1) for i in range(365)])
+    ano = {(y, i): [v[k] - clim[k][i] for k in range(len(COVS))] for (y, i), v in raw.items()}
+    lastd = max(doy_dates(y)[i] for y, i in ano)
+    return ano, clim, lastd
+
+
+def normalize(A, last, daily_all, met):
+    ano, clim, t_last = weather_anomalies(A, last, met)
+    A['TREF'] = [round(v, 2) for v in clim[0]]
+    A['meta']['t_last'] = t_last.isoformat()
+    # okno porównań: od 1.01 do ostatniego dnia z pomiarem i pogodą w bieżącym roku (brak, jeśli IMGW nie ma jeszcze tego roku)
     end = min(last, t_last)
     if end.year < last.year:
         idx_end, A['meta']['nwin'] = 0, None
@@ -260,38 +306,45 @@ def normalize(A, last, daily_all):
             end = dt.date(end.year, 2, 28)
         idx_end = doy_dates(end.year).index(end) + 1
         A['meta']['nwin'] = f'1.01–{end.day}.{end.month:02d}'
+    nterms = [n for _, n, _ in COVS]
     A['F'] = {}
-    for pol in ('PM10', 'PM2.5'):
-        ys_ = [y for y in years if y in A[pol]]
-        data = [(y, i, A[pol][y]['s'][i], T[y][i]) for y in ys_ for i in range(365)
-                if A[pol][y]['s'][i] and T[y][i] is not None]
+    for pol in POLS:
+        ys_ = sorted(A[pol])
+        data = [(y, i, A[pol][y]['s'][i], ano[(y, i)]) for y in ys_ for i in range(365)
+                if A[pol][y]['s'][i] and (y, i) in ano]
         yi = {y: k for k, y in enumerate(ys_)}
 
         def base(y, i):
-            th = harm(i)
             x = [0.0] * len(ys_); x[yi[y]] = 1.0
-            return x + [f(k * th) for k in (1, 2, 3) for f in (math.cos, math.sin)]
+            return x + harmonics(i, 5)[1:] + [f(3 * 2 * math.pi * i / 365) for f in (math.cos, math.sin)]
 
-        def slope_terms(i):
-            th = harm(i)
-            return [1.0, math.cos(th), math.sin(th), math.cos(2 * th), math.sin(2 * th)]
+        def cov(i, a, upto):
+            return [h * a[k] for k in range(upto) for h in harmonics(i, nterms[k])]
 
         Ly = [math.log(s) for _, _, s, _ in data]
         Xs = [base(y, i) for y, i, _, _ in data]
-        Xf = [b + [v * (t - TREF[i]) for v in slope_terms(i)] for b, (y, i, _, t) in zip(Xs, data)]
         Xy = [b[:len(ys_)] for b in Xs]
-        r2_year = r2(Xy, Ly, lstsq(Xy, Ly))
-        r2_season = r2(Xs, Ly, lstsq(Xs, Ly))
+        Xt = [b + cov(i, a, 1) for b, (y, i, _, a) in zip(Xs, data)]
+        Xf = [b + cov(i, a, len(COVS)) for b, (y, i, _, a) in zip(Xs, data)]
+        fit = {name: r2(X, Ly, lstsq(X, Ly)) for name, X in (('year', Xy), ('season', Xs))}
+        bt = lstsq(Xt, Ly)
+        fit['temp'] = r2(Xt, Ly, bt)
+        t_only = [sum(c * h for c, h in zip(bt[len(Xs[0]):], harmonics(i, nterms[0]))) for i in range(365)]  # model bez wiatru i opadu
         beta = lstsq(Xf, Ly)
-        r2_full = r2(Xf, Ly, beta)
-        b = beta[-5:]
-        slope = [sum(c * v for c, v in zip(b, slope_terms(i))) for i in range(365)]
-        A['F'][pol] = {'r2_year': round(r2_year, 3), 'r2_season': round(r2_season, 3), 'r2_full': round(r2_full, 3),
-                       'pct': [round((math.exp(s) - 1) * 100, 2) for s in slope]}
-        mult = {}  # dzień -> mnożnik normalizujący (wspólny dla miasta)
+        fit['full'] = r2(Xf, Ly, beta)
+        coef, off = [], len(Xs[0])
+        for n in nterms:
+            coef.append(beta[off:off + n]); off += n
+        slope = [[sum(c * h for c, h in zip(coef[k], harmonics(i, nterms[k]))) for i in range(365)] for k in range(len(COVS))]
+        # efekty do pokazania: +1 °C, wiatr 2× silniejszy, opad 5 mm (w obu dniach) względem normy
+        unit = (1.0, math.log(2), math.log1p(5))
+        A['F'][pol] = {**{f'r2_{k}': round(v, 3) for k, v in fit.items()},
+                       'eff': [[round((math.exp(slope[k][i] * unit[k]) - 1) * 100, 2) for i in range(365)] for k in range(len(COVS))],
+                       'eff_t_only': [round((math.exp(v) - 1) * 100, 2) for v in t_only]}
+        mult = {}  # dzień -> mnożnik korygujący (wspólny dla miasta)
         for y in ys_:
             Y = A[pol][y]; s = Y['s']; dates = doy_dates(y)
-            m = [math.exp(-slope[i] * (T[y][i] - TREF[i])) if T[y][i] is not None else None for i in range(365)]
+            m = [math.exp(-sum(slope[k][i] * ano[(y, i)][k] for k in range(len(COVS)))) if (y, i) in ano else None for i in range(365)]
             for d, v in zip(dates, m):
                 if v is not None:
                     mult[d] = v
@@ -308,7 +361,80 @@ def normalize(A, last, daily_all):
             Y['w_nmean'] = mean([Y['ns'][i] for i in range(idx_end)])
             _, Y['w_over'], Y['w_over_st'] = window_stats(meas, wd, LIM[pol])
             _, Y['w_nover'], Y['w_nover_st'] = window_stats(norm, wd, LIM[pol])
-        print(f'{pol}: R² rok {r2_year:.3f}, rok + sezon {r2_season:.3f}, + odchylenie temperatury {r2_full:.3f}')
+        print(f'{pol}: R² rok {fit["year"]:.3f}, + sezon {fit["season"]:.3f}, + temperatura {fit["temp"]:.3f}, + wiatr i opad {fit["full"]:.3f}')
+
+
+# ---------- 6. zakaz palenia węglem ----------
+def ols(X, y):
+    """Najmniejsze kwadraty z błędami standardowymi (małe macierze)."""
+    k, n = len(X[0]), len(X)
+    XtX = [[sum(r[a] * r[b] for r in X) for b in range(k)] for a in range(k)]
+    inv = [row[:] + [1.0 if i == j else 0.0 for j in range(k)] for i, row in enumerate(XtX)]
+    for c in range(k):
+        p = max(range(c, k), key=lambda r: abs(inv[r][c])); inv[c], inv[p] = inv[p], inv[c]
+        piv = inv[c][c]; inv[c] = [v / piv for v in inv[c]]
+        for r in range(k):
+            if r != c:
+                f = inv[r][c]; inv[r] = [a - f * b for a, b in zip(inv[r], inv[c])]
+    inv = [row[k:] for row in inv]
+    Xty = [sum(r[a] * v for r, v in zip(X, y)) for a in range(k)]
+    beta = [sum(inv[a][b] * Xty[b] for b in range(k)) for a in range(k)]
+    sse = sum((v - sum(b * x for b, x in zip(beta, r))) ** 2 for r, v in zip(X, y))
+    s2 = sse / (n - k)
+    return beta, [math.sqrt(s2 * inv[a][a]) for a in range(k)], n - k
+
+
+def ban(A, last):
+    """Nadwyżka sezonu grzewczego (lis–mar) nad poprzedzającym latem (maj–wrz), wartości skorygowane o pogodę.
+
+    Latem nie ma ogrzewania, więc zmiana tej nadwyżki oddziela ogrzewanie od zmian ruchu, przemysłu i tła. Sam poziom
+    nadwyżki zawiera też typową zimową meteorologię (inwersje), bo korekta usuwa tylko odchylenia pogody od normy;
+    punktem odniesienia jest NO2, który prawie nie pochodzi z ogrzewania.
+    Porównanie okresów: średnia log(zima/lato) z przedziałem t; zmiana po zakazie: test Welcha okres 2 vs 3.
+    """
+    pct = lambda v: round((math.exp(v) - 1) * 100, 1)
+    A['BAN'] = {}
+    for pol in POLS:
+        idx = {d: x for y, v in A[pol].items() for d, x in zip(doy_dates(y), v['ns']) if x}
+        rows = []
+        for y in range(FIRST_YEAR, last.year):
+            hd = [dt.date(y, 11, 1) + dt.timedelta(days=k) for k in range((dt.date(y + 1, 4, 1) - dt.date(y, 11, 1)).days)]
+            sd = [dt.date(y, 5, 1) + dt.timedelta(days=k) for k in range(153)]
+            if hd[-1] > last:
+                break
+            h = [math.log(idx[d]) for d in hd if d in idx]; s = [math.log(idx[d]) for d in sd if d in idx]
+            if len(h) < 0.8 * len(hd) or len(s) < 0.8 * len(sd):
+                continue
+            gh, gs = sum(h) / len(h), sum(s) / len(s)
+            rows.append({'y': y, 'h': round(math.exp(gh), 1), 's': round(math.exp(gs), 1), 'g': gh - gs})
+        out = {'seasons': [{**r, 'g': pct(r['g'])} for r in rows], 'periods': []}
+        for per in A['PERIODS']:
+            g = [r['g'] for r in rows if per['a'] <= r['y'] <= per['b']]
+            if len(g) < 3:
+                out['periods'].append(None); continue
+            m = sum(g) / len(g); sd = math.sqrt(sum((v - m) ** 2 for v in g) / (len(g) - 1)); t = tcrit(len(g) - 1)
+            out['periods'].append({'m': pct(m), 'lo': pct(m - t * sd / math.sqrt(len(g))), 'hi': pct(m + t * sd / math.sqrt(len(g))),
+                                   'n': len(g), 'g': g})
+        pre, post = out['periods'][-2], out['periods'][-1]
+        if pre and post:
+            vp = sum((v - sum(pre['g']) / pre['n']) ** 2 for v in pre['g']) / (pre['n'] - 1) / pre['n']
+            vq = sum((v - sum(post['g']) / post['n']) ** 2 for v in post['g']) / (post['n'] - 1) / post['n']
+            d = sum(post['g']) / post['n'] - sum(pre['g']) / pre['n']; se = math.sqrt(vp + vq)
+            df = se ** 4 / (vp ** 2 / (pre['n'] - 1) + vq ** 2 / (post['n'] - 1))
+            # zmiana nadwyżki (stosunek zima/lato) po zakazie wobec poprzedniego okresu, w procentach
+            out['change'] = {'d': pct(d), 'lo': pct(d - tcrit(df) * se), 'hi': pct(d + tcrit(df) * se)}
+            # czy po zakazie nadwyżka dalej się zmienia: trend w sezonach od 2019/20
+            P = [r for r in rows if r['y'] >= BAN]
+            beta, se2, df2 = ols([[1.0, r['y'] - BAN] for r in P], [r['g'] for r in P])
+            out['post_trend'] = {'b': round(beta[1] * 100, 1), 'lo': round((beta[1] - tcrit(df2) * se2[1]) * 100, 1),
+                                 'hi': round((beta[1] + tcrit(df2) * se2[1]) * 100, 1)}
+        for per in out['periods']:
+            if per:
+                del per['g']
+        A['BAN'][pol] = out
+        if 'change' in out:
+            print(f'{pol}: nadwyżka sezonu grzewczego nad latem w okresach {[p and p["m"] for p in out["periods"]]}%, '
+                  f'zmiana po zakazie {out["change"]["d"]}% ({out["change"]["lo"]}..{out["change"]["hi"]}), trend po zakazie {out["post_trend"]}')
 
 
 def main():
@@ -318,8 +444,10 @@ def main():
     daily = station_daily(a.last)
     A, eff = pm_years(a.last, daily)
     A['meta'] = {'last': a.last.isoformat(), 'generated': dt.date.today().isoformat(), 'station_effect': eff}
-    winters(A, temperatures(), a.last)
-    normalize(A, a.last, daily)
+    met = weather()
+    winters(A, {d: v[0] for d, v in met.items() if v[0] is not None}, a.last)
+    normalize(A, a.last, daily, met)
+    ban(A, a.last)
     out = ROOT / 'data' / 'krakow.json'
     out.parent.mkdir(exist_ok=True)
     out.write_text(json.dumps(A, ensure_ascii=False, separators=(',', ':')))
