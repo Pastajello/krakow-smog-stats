@@ -121,7 +121,8 @@ td .d { color: var(--ink-2); font-size: 12px; }
       <button type="button" id="b-no2" data-pol="NO2" aria-pressed="false">NO₂</button>
     </div>
     <div class="seg" role="group" aria-label="Wygładzanie">
-      <button type="button" id="b-d30" data-sm="30" aria-pressed="false">Średnia 30-dniowa</button>
+      <button type="button" id="b-d365" data-sm="365" aria-pressed="false">Roczna</button>
+      <button type="button" id="b-d30" data-sm="30" aria-pressed="false">30-dniowa</button>
       <button type="button" id="b-d7" data-sm="7" aria-pressed="true">7-dniowa</button>
       <button type="button" id="b-d1" data-sm="1" aria-pressed="false">Dzienne</button>
     </div>
@@ -239,7 +240,8 @@ td .d { color: var(--ink-2); font-size: 12px; }
     <p><b>Korekta o pogodę:</b> model log(indeks) = efekt roku + sezon (3 harmoniki dnia roku) + Σ b(dzień roku) × odchylenie od normy, osobno dla temperatury, logarytmu prędkości wiatru i log(1 + opad). Każda zmienna to średnia z dnia pomiaru i dnia poprzedniego, bo smog narasta przez kilka dni. Nachylenia b zmieniają się płynnie w ciągu roku (2 harmoniki dla temperatury i wiatru, 1 dla opadu). Efekt roku przejmuje spadek emisji, sezon przejmuje typowy cykl roczny, więc b mierzy tylko wpływ pogody innej niż zwykle. Wartość skorygowana = zmierzona × exp(−Σ b × odchylenie). Norma to średnia z lat 2005–(rok bieżący − 1) dla danego dnia, wygładzona (temperatura ±7 dni, wiatr i opad ±15). Dni bez opublikowanych danych IMGW nie mają wartości skorygowanej. Model nie zna wysokości warstwy mieszania ani inwersji, więc typowe zimowe warunki zostają w wyniku.</p>
     <p><b>Zakaz palenia węglem:</b> dla każdego sezonu średnia geometryczna wartości skorygowanych o pogodę w listopadzie–marcu i w maju–wrześniu przed nim, oba z pomiarami w co najmniej 80% dni. Średnie okresów z przedziałem t, zmiana po zakazie: test Welcha dla ostatnich dwóch okresów, trend po zakazie: regresja liniowa. Sezony traktowane są jak niezależne, a nadwyżka zawiera też typową zimową pogodę, stąd NO₂ jako punkt odniesienia. Zakaz był ostatnim etapem wieloletniej wymiany pieców, więc porównanie okresów nie oddziela samego zakazu od wcześniejszego programu.</p>
     <p><b>Uwaga o porównywalności:</b> w latach 2005–2009 PM10 mierzyły tylko 2 obecnie działające stacje, w tym Al. Krasińskiego przy ruchliwej ulicy; dziś mierzy ich 8. Indeks miejski koryguje ten skład, ale stacji już zamkniętych w danych nie ma. Liczba stacji w danym roku jest w tabeli rocznej. Liczby przekroczeń pochodzą z automatycznych pomiarów godzinowych i mogą się różnić od oficjalnej oceny GIOŚ, opartej na metodzie referencyjnej.</p>
-    <p><b>Normy:</b> PM10: dopuszczalna średnia dobowa 50 µg/m³ (UE), przekraczana najwyżej 35 dni w roku na stacji. Od 2030 r. (dyrektywa 2024/2881): PM10 45 µg/m³ i PM2.5 25 µg/m³, każdy najwyżej 18 dni w roku. Dla PM2.5 linia pokazuje zalecenie dobowe WHO 2021 (15 µg/m³), które dopuszcza 3–4 dni przekroczeń w roku. Dla NO₂ norma UE dotyczy średniej rocznej (40 µg/m³, od 2030 r. 20) i godzinowej (200 µg/m³); linia pokazuje zalecenie dobowe WHO 2021 (25 µg/m³).</p>
+    <p><b>Normy:</b> PM10: dopuszczalna średnia dobowa 50 µg/m³ (UE), przekraczana najwyżej 35 dni w roku na stacji. Od 2030 r. (dyrektywa 2024/2881): PM10 45 µg/m³ i PM2.5 25 µg/m³, każdy najwyżej 18 dni w roku. Dla PM2.5 linia pokazuje zalecenie dobowe WHO 2021 (15 µg/m³), które dopuszcza 3–4 dni przekroczeń w roku. Dla NO₂ norma UE dotyczy średniej rocznej (40 µg/m³, od 2030 r. 20) i godzinowej (200 µg/m³); linia pokazuje zalecenie dobowe WHO 2021 (25 µg/m³). Średnia roczna: norma UE 40 µg/m³ dla PM10 i NO₂, 25 µg/m³ dla PM2.5 (od 2030 r. odpowiednio 20, 20 i 10).</p>
+    <p><b>Średnia roczna krocząca:</b> każdy punkt to średnia indeksu miejskiego z 365 dni kończących się tego dnia, z dniami poprzedniego roku; liczona, gdy pomiar ma co najmniej 75% dni. Na 31 grudnia to średnia z całego roku kalendarzowego, porównywana z normą roczną UE. Norma dotyczy każdej stacji osobno, a indeks to poziom przeciętnej stacji, więc stacje przy ruchliwych ulicach mają średnią wyższą.</p>
     <p><b>Weryfikacja:</b> dane z bieżącego roku mogą być jeszcze niezweryfikowane przez GIOŚ, więc pojedyncze wartości mogą się nieznacznie zmienić.</p>
   </footer>
 </div>
@@ -287,6 +289,17 @@ function smooth(a, w) {
   const lo = Math.floor((w - 1) / 2), hi = w - 1 - lo; // okno dokładnie w dni
   return a.map((v, i) => { if (v == null) return null; const s = a.slice(Math.max(0, i - lo), i + hi + 1).filter(x => x != null); return s.length >= Math.ceil(w / 2) ? s.reduce((p, x) => p + x, 0) / s.length : null; });
 }
+// średnia krocząca z ostatnich 365 dni, z dniami poprzedniego roku (prev); wymaga 75% dni z pomiarem
+function rolling365(a, prev) {
+  const all = (prev || Array(365).fill(null)).concat(a), need = Math.ceil(365 * 0.75);
+  let sum = 0, n = 0;
+  return all.map((v, j) => {
+    if (v != null) { sum += v; n++; }
+    const o = all[j - 365]; if (j >= 365 && o != null) { sum -= o; n--; }
+    return j < 365 ? undefined : (a[j - 365] != null && n >= need ? sum / n : null);
+  }).slice(365);
+}
+const ANNUAL = { 'PM10': { v: 40, label: 'norma UE 40' }, 'PM2.5': { v: 25, label: 'norma UE 25' }, 'NO2': { v: 40, label: 'norma UE 40' } };
 function deltaChip(c, p, unit) {
   if (c == null || p == null || (unit === '%' && !p)) return '';
   const d = c - p; const cls = Math.abs(d) < 1e-9 ? 'flat' : (d > 0 ? 'up' : 'down');
@@ -326,7 +339,12 @@ function renderChips() {
   });
   preset('Ostatnie 5 lat', () => defaultSel(state.pol));
   preset('Wszystkie', () => new Set(ys));
-  const lg = document.createElement('span'); lg.className = 'legend'; lg.innerHTML = `<span><i class="sw limit"></i>${LIMIT[state.pol].label} µg/m³ (dobowe)</span>` + (LIMIT[state.pol].annual ? `<span>${ANNUAL_SW}${LIMIT[state.pol].annual.label} µg/m³ (średnia roczna)</span>` : ''); box.appendChild(lg);
+  const lg = document.createElement('span'); lg.className = 'legend'; lg.id = 'lg-daily'; box.appendChild(lg); dailyLegend();
+}
+function dailyLegend() {
+  const lg = document.getElementById('lg-daily'); if (!lg) return;
+  const lim = LIMIT[state.pol], ann = state.sm === 365 ? ANNUAL[state.pol] : lim.annual;
+  lg.innerHTML = (state.sm === 365 ? '' : `<span><i class="sw limit"></i>${lim.label} µg/m³ (dobowe)</span>`) + (ann ? `<span>${ANNUAL_SW}${ann.label} µg/m³ (średnia roczna)</span>` : '');
 }
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -344,14 +362,20 @@ function renderDaily() {
   const D = DATA[state.pol], lim = LIMIT[state.pol], ys = yearsOf(state.pol);
   const sel = ys.filter(y => state.sel.has(y)).sort((a, b) => a - b);
   const ser = {}, tser = {};
-  sel.forEach(y => { ser[y] = smooth(D[y][state.norm ? 'ns' : 's'], state.sm); tser[y] = smooth(DATA.T[y] || [], state.sm); });
+  const K = state.norm ? 'ns' : 's', YR = state.sm === 365;
+  sel.forEach(y => {
+    ser[y] = YR ? rolling365(D[y][K], D[y - 1] && D[y - 1][K]) : smooth(D[y][K], state.sm);
+    tser[y] = YR ? rolling365(DATA.T[y] || [], DATA.T[y - 1]) : smooth(DATA.T[y] || [], state.sm);
+  });
+  const tref = YR ? DATA.TREF.map(() => mean(DATA.TREF)) : DATA.TREF;
   const W = Math.max(320, box.clientWidth), H = W < 560 ? 280 : 360, H2 = W < 560 ? 170 : 200;
   const m = { t: 14, r: 12, b: 28, l: 36 };
   const iw = W - m.l - m.r, ih = H - m.t - m.b, ih2 = H2 - m.t - m.b;
   const all = sel.flatMap(y => ser[y].filter(v => v != null));
-  const ymax = niceMax(Math.max(lim.v, lim.annual ? lim.annual.v : 0, ...(all.length ? all : [lim.v])) * 1.04);
-  const tall = sel.flatMap(y => tser[y].filter(v => v != null)).concat(DATA.TREF);
-  const tmin = Math.floor(Math.min(-5, ...(tall.length ? tall : [0])) / 5) * 5, tmax = Math.ceil(Math.max(25, ...(tall.length ? tall : [0])) / 5) * 5;
+  const ann = YR ? ANNUAL[state.pol] : lim.annual;
+  const ymax = niceMax(Math.max(YR ? 0 : lim.v, ann ? ann.v : 0, ...(all.length ? all : [lim.v])) * 1.04);
+  const tall = sel.flatMap(y => tser[y].filter(v => v != null)).concat(tref);
+  const tq = YR ? 2 : 5, tmin = Math.floor(Math.min(YR ? Infinity : -5, ...(tall.length ? tall : [0])) / tq) * tq, tmax = Math.ceil(Math.max(YR ? -Infinity : 25, ...(tall.length ? tall : [0])) / tq) * tq;
   const x = i => m.l + i / 364 * iw, y = v => m.t + ih - v / ymax * ih, yt = v => m.t + ih2 - (v - tmin) / (tmax - tmin) * ih2;
   const mk = (h, label) => el('svg', { viewBox: `0 0 ${W} ${h}`, role: 'img', 'aria-label': label }, box);
   const svg = mk(H, `Wykres liniowy stężenia ${PN(state.pol)} według dnia roku dla lat ${sel.join(', ')}`);
@@ -362,7 +386,7 @@ function renderDaily() {
     el('line', { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: v === 0 ? 'var(--axis)' : 'var(--grid)' }, svg);
     el('text', { x: m.l - 6, y: y(v) + 4, 'text-anchor': 'end' }, svg).textContent = v;
   }
-  for (let v = tmin; v <= tmax; v += 10) {
+  for (let v = tmin; v <= tmax; v += YR ? 2 : 10) {
     el('line', { x1: m.l, x2: W - m.r, y1: yt(v), y2: yt(v), stroke: v === 0 ? 'var(--axis)' : 'var(--grid)' }, svg2);
     el('text', { x: m.l - 6, y: yt(v) + 4, 'text-anchor': 'end' }, svg2).textContent = v > 0 ? v : v === 0 ? '0' : '−' + Math.abs(v);
   }
@@ -370,10 +394,10 @@ function renderDaily() {
     el('line', { x1: x(i), x2: x(i), y1: m.t + hh, y2: m.t + hh + 4, stroke: 'var(--axis)' }, s);
     if (W >= 560 || mo % 2 === 0) el('text', { x: x(i) + (iw / 24), y: h - 8, 'text-anchor': 'middle' }, s).textContent = MONTHS[mo];
   } }));
-  el('line', { x1: m.l, x2: W - m.r, y1: y(lim.v), y2: y(lim.v), stroke: 'var(--limit)', 'stroke-width': 1.5, 'stroke-dasharray': '5 4' }, svg);
-  if (lim.annual) annualLine(svg, m.l, W - m.r, y(lim.annual.v), `${lim.annual.label} µg/m³ (średnia roczna)`);
+  if (!YR) el('line', { x1: m.l, x2: W - m.r, y1: y(lim.v), y2: y(lim.v), stroke: 'var(--limit)', 'stroke-width': 1.5, 'stroke-dasharray': '5 4' }, svg);
+  if (ann) annualLine(svg, m.l, W - m.r, y(ann.v), `${ann.label} µg/m³ (średnia roczna)`);
   const lines = el('g', {}, svg), lines2 = el('g', {}, svg2);
-  el('path', { d: DATA.TREF.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + yt(v).toFixed(1)).join(''), fill: 'none', stroke: 'var(--ink-2)', 'stroke-width': 2, 'stroke-dasharray': '6 4' }, svg2);
+  el('path', { d: tref.map((v, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + yt(v).toFixed(1)).join(''), fill: 'none', stroke: 'var(--ink-2)', 'stroke-width': 2, 'stroke-dasharray': '6 4' }, svg2);
   const path = (arr, f) => { let s = '', pen = false; arr.forEach((v, i) => { if (v == null) { pen = false; return; } s += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + f(v).toFixed(1); pen = true; }); return s; };
   const tpaths = {};
   sel.forEach(yr => {
@@ -392,7 +416,7 @@ function renderDaily() {
   const dots = {}, dots2 = {};
   sel.forEach(yr => { const a = { r: 4, fill: yearColor(yr, ys), stroke: 'var(--surface)', 'stroke-width': 2 }; dots[yr] = el('circle', a, g); dots2[yr] = el('circle', a, g2); });
   const tip = document.createElement('div'); tip.className = 'tip'; tip.hidden = true; box.appendChild(tip);
-  const lbl = state.sm === 1 ? 'średnia dobowa' : `średnia ${state.sm}-dniowa`;
+  const lbl = state.sm === 1 ? 'średnia dobowa' : YR ? 'średnia roczna krocząca' : `średnia ${state.sm}-dniowa`;
   const tf = v => v == null ? '–' : (v < 0 ? '−' : '') + Math.abs(v).toLocaleString('pl-PL', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   function move(ev, s) {
     const r = s.getBoundingClientRect(); const px = (ev.clientX - r.left) * W / r.width;
@@ -403,7 +427,7 @@ function renderDaily() {
       const v = ser[yr][i], t = tser[yr][i];
       [[dots[yr], v, y], [dots2[yr], t, yt]].forEach(([c, val, f]) => { c.setAttribute('visibility', val == null ? 'hidden' : 'visible'); if (val != null) { c.setAttribute('cx', x(i)); c.setAttribute('cy', f(val)); } });
       return `<tr><td><span class="k"><i class="sw" style="background:${yearColor(yr, ys)}"></i>${yr}</span></td><td><b>${nf(v)}</b></td><td>${tf(t)}</td></tr>`; });
-    tip.innerHTML = `<div class="d">${DOY[i][1]} ${MONTHS_FULL[DOY[i][0]]} · ${lbl}${state.norm ? ', skorygowane o pogodę' : ''}</div><table class="tt"><tr><th></th><th>µg/m³</th><th>°C</th></tr>${rows.join('')}<tr><td class="d">typowa</td><td></td><td class="d">${tf(DATA.TREF[i])}</td></tr></table>`;
+    tip.innerHTML = `<div class="d">${DOY[i][1]} ${MONTHS_FULL[DOY[i][0]]} · ${lbl}${state.norm ? ', skorygowane o pogodę' : ''}</div><table class="tt"><tr><th></th><th>µg/m³</th><th>°C</th></tr>${rows.join('')}<tr><td class="d">typowa</td><td></td><td class="d">${tf(tref[i])}</td></tr></table>`;
     tip.hidden = false;
     const bx = box.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
     let left = ev.clientX - bx.left + 14; if (left + tw > bx.width) left = ev.clientX - bx.left - tw - 14;
@@ -414,6 +438,7 @@ function renderDaily() {
     const hit = el('rect', { x: m.l, y: m.t, width: iw, height: hh, fill: 'transparent' }, s);
     hit.addEventListener('pointermove', ev => move(ev, s)); hit.addEventListener('pointerdown', ev => move(ev, s)); hit.addEventListener('pointerleave', hide);
   });
+  dailyLegend();
   document.getElementById('t-daily').textContent = `Stężenie ${PN(state.pol)}${state.norm ? ' skorygowane o pogodę' : ''} i temperatura w ciągu roku (${lbl})`;
   highlight();
 }
