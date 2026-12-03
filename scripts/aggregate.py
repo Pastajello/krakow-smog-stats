@@ -147,15 +147,32 @@ def city_index(daily):
 
 
 def window_stats(daily, dates, lim):
-    """Średnie stacji i dni powyżej progu w podanym zbiorze dni; stacje z pokryciem >= COVERAGE."""
+    """Średnie stacji i dni powyżej progu w podanym zbiorze dni; stacje z pokryciem >= COVERAGE.
+
+    Zwraca też stację z niepełnymi pomiarami (poniżej COVERAGE), która mimo braków ma więcej dni powyżej progu
+    niż najgorsza stacja z pełnymi danymi: [nazwa, dni powyżej, dni z pomiarem, dni okresu], inaczej None.
+    """
     need = COVERAGE * len(dates)
-    st = {}
+    st, part = {}, {}
     for s, dd in daily.items():
         v = [dd[d] for d in dates if d in dd]
-        if v and len(v) >= need:
-            st[s] = {'mean': round(sum(v) / len(v), 1), 'n': len(v), 'over': sum(x > lim for x in v)}
+        if v:
+            (st if len(v) >= need else part)[s] = {'mean': round(sum(v) / len(v), 1), 'n': len(v), 'over': sum(x > lim for x in v)}
     worst = max(st.items(), key=lambda kv: kv[1]['over'], default=(None, {'over': None}))
-    return st, worst[1]['over'], worst[0] if worst[1]['over'] else None
+    over = worst[1]['over']
+    cand = max(part.items(), key=lambda kv: kv[1]['over'], default=None)
+    inc = [cand[0], cand[1]['over'], cand[1]['n'], len(dates)] if cand and over is not None and cand[1]['over'] > over else None
+    return st, over, worst[0] if over else None, inc, part
+
+
+def top_mean(st, part, ndays):
+    """Najwyższa średnia stacji z pełnymi danymi: (średnia, nazwa, stacja z niepełnymi danymi i wyższą średnią lub None)."""
+    s = max(st.items(), key=lambda kv: kv[1]['mean'], default=None)
+    if not s:
+        return None, None, None
+    c = max(part.items(), key=lambda kv: kv[1]['mean'], default=None)
+    inc = [c[0], c[1]['mean'], c[1]['n'], ndays] if c and c[1]['mean'] > s[1]['mean'] else None
+    return s[1]['mean'], s[0], inc
 
 
 def pm_years(last, daily_all):
@@ -176,14 +193,16 @@ def pm_years(last, daily_all):
                 continue
             wdates = [d for d in dates if (d.month, d.day) <= cut]
             ytd = [idx[d] for d in wdates if d in idx]
-            st, over_max, over_st = window_stats(daily, wdates, LIM[pol])
+            st, over_max, over_st, over_inc, part = window_stats(daily, wdates, LIM[pol])
             full = y != last.year
-            fst = window_stats(daily, dates, LIM[pol]) if full else (None, None, None)
+            fst = window_stats(daily, dates, LIM[pol]) if full else (None, None, None, None, None)
+            tm = top_mean(st, part, len(wdates))
             years[y] = {
                 's': [round(x, 1) if x is not None else None for x in raw],
                 'stations': sorted(s for s in daily if any(d in daily[s] for d in dates)),
                 'ytd_mean': mean(ytd), 'ytd_over_city': sum(x > LIM[pol] for x in ytd),
-                'ytd_over': over_max, 'ytd_over_st': over_st,
+                'ytd_over': over_max, 'ytd_over_st': over_st, 'ytd_over_inc': over_inc,
+                'ytd_top': tm[0], 'ytd_top_st': tm[1], 'ytd_top_inc': tm[2],
                 'full_mean': mean(have) if full else None,
                 'full_over': fst[1], 'full_over_st': fst[2],
                 'n': len(have), 'st': st}
@@ -354,13 +373,16 @@ def normalize(A, last, daily_all, met):
         for y in ys_:
             Y = A[pol][y]; s = Y['s']; dates = doy_dates(y)
             if idx_end == 0:
-                Y['w_mean'] = Y['w_nmean'] = Y['w_over'] = Y['w_nover'] = Y['w_over_st'] = Y['w_nover_st'] = None
+                for k in ('w_mean', 'w_nmean', 'w_over', 'w_nover', 'w_over_st', 'w_nover_st', 'w_over_inc', 'w_nover_inc', 'w_top', 'w_top_st', 'w_top_inc', 'w_ntop', 'w_ntop_st', 'w_ntop_inc'):
+                    Y[k] = None
                 continue
             wd = [dates[i] for i in range(idx_end) if Y['ns'][i] is not None]
             Y['w_mean'] = mean([s[i] for i in range(idx_end) if Y['ns'][i] is not None])
             Y['w_nmean'] = mean([Y['ns'][i] for i in range(idx_end)])
-            _, Y['w_over'], Y['w_over_st'] = window_stats(meas, wd, LIM[pol])
-            _, Y['w_nover'], Y['w_nover_st'] = window_stats(norm, wd, LIM[pol])
+            sm, Y['w_over'], Y['w_over_st'], Y['w_over_inc'], pm = window_stats(meas, wd, LIM[pol])
+            sn, Y['w_nover'], Y['w_nover_st'], Y['w_nover_inc'], pn = window_stats(norm, wd, LIM[pol])
+            Y['w_top'], Y['w_top_st'], Y['w_top_inc'] = top_mean(sm, pm, len(wd))
+            Y['w_ntop'], Y['w_ntop_st'], Y['w_ntop_inc'] = top_mean(sn, pn, len(wd))
         print(f'{pol}: R² rok {fit["year"]:.3f}, + sezon {fit["season"]:.3f}, + temperatura {fit["temp"]:.3f}, + wiatr i opad {fit["full"]:.3f}')
 
 

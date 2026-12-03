@@ -234,7 +234,7 @@ td .d { color: var(--ink-2); font-size: 12px; }
   <footer class="notes">
     <p><b>Źródło:</b> GIOŚ, API Państwowego Monitoringu Środowiska (<a href="https://api.gios.gov.pl/pjp-api/swagger-ui/" target="_blank" rel="noopener">api.gios.gov.pl</a>), automatyczne pomiary godzinowe PM10, PM2.5 i NO₂ z obecnie działających stacji w Krakowie. Pogoda: IMGW-PIB, stacja synoptyczna Kraków-Balice (<a href="https://danepubliczne.imgw.pl/" target="_blank" rel="noopener">danepubliczne.imgw.pl</a>): temperatura i opad z danych dobowych, wiatr jako średnia z pomiarów godzinowych; dane dostępne do <span id="tlast"></span>. Ostatnia aktualizacja: <span id="gen"></span>.</p>
     <p><b>Aktualizacja:</b> strona uzupełnia się codziennie rano o pomiary z poprzedniego dnia. Raz w miesiącu dane z bieżącego i poprzedniego roku pobierane są od nowa, żeby uwzględnić poprawki GIOŚ i nowo opublikowane dane pogodowe IMGW.</p>
-    <p><b>Metoda:</b> średnia dobowa stacji liczona z co najmniej 18 godzin pomiarów. Wartość dla miasta to indeks z poprawką na skład stacji: model log(stężenie) = efekt dnia + efekt stacji, a indeks to poziom „przeciętnej stacji” danego dnia. Dzięki temu dołączenie nowej stacji albo przerwa w pomiarach nie przesuwa wyniku. Indeks zakłada, że stosunek stężeń między stacjami jest stały w czasie. Pokazane są lata, w których indeks ma co najmniej 300 dni (dlatego pominięty jest niepełny rok 2004). Przekroczenia liczone są dla każdej stacji osobno, tak jak w normie UE; pokazujemy najgorszą stację z pomiarami w co najmniej 75% dni okresu.</p>
+    <p><b>Metoda:</b> średnia dobowa stacji liczona z co najmniej 18 godzin pomiarów. Wartość dla miasta to indeks z poprawką na skład stacji: model log(stężenie) = efekt dnia + efekt stacji, a indeks to poziom „przeciętnej stacji” danego dnia. Dzięki temu dołączenie nowej stacji albo przerwa w pomiarach nie przesuwa wyniku. Indeks zakłada, że stosunek stężeń między stacjami jest stały w czasie. Pokazane są lata, w których indeks ma co najmniej 300 dni (dlatego pominięty jest niepełny rok 2004). Przekroczenia liczone są dla każdej stacji osobno, tak jak w normie UE; pokazujemy najgorszą stację z pomiarami w co najmniej 75% dni okresu. Jeśli stacja z niepełnymi pomiarami mimo braków ma więcej dni powyżej progu (albo wyższą średnią) niż najgorsza stacja z pełnymi danymi, wykres roczny oznacza to obrysem lub pustą kropką: to wartość minimalna, np. Al. Krasińskiego w 2022 r. (pomiary w ok. 70% dni). Kropki na wykresie średnich rocznych to najwyższa średnia pojedynczej stacji; norma roczna UE dotyczy każdej stacji osobno.</p>
     <p><b>Temperatura a smog:</b> korelacja liczona dla zmian z zimy na zimę (różnica temperatury a względna zmiana stężenia między kolejnymi zimami). Taka miara nie zależy od wieloletniego spadku emisji, także skokowego, jak po zakazie palenia węglem i drewnem w Krakowie od września 2019 r. Przedział ufności 95% z transformacji Fishera. Ta miara nie uwzględnia wiatru ani opadu; uwzględnia je korekta o pogodę.</p>
     <p><b>Korekta o pogodę:</b> model log(indeks) = efekt roku + sezon (3 harmoniki dnia roku) + Σ b(dzień roku) × odchylenie od normy, osobno dla temperatury, logarytmu prędkości wiatru i log(1 + opad). Każda zmienna to średnia z dnia pomiaru i dnia poprzedniego, bo smog narasta przez kilka dni. Nachylenia b zmieniają się płynnie w ciągu roku (2 harmoniki dla temperatury i wiatru, 1 dla opadu). Efekt roku przejmuje spadek emisji, sezon przejmuje typowy cykl roczny, więc b mierzy tylko wpływ pogody innej niż zwykle. Wartość skorygowana = zmierzona × exp(−Σ b × odchylenie). Norma to średnia z lat 2005–(rok bieżący − 1) dla danego dnia, wygładzona (temperatura ±7 dni, wiatr i opad ±15). Dni bez opublikowanych danych IMGW nie mają wartości skorygowanej. Model nie zna wysokości warstwy mieszania ani inwersji, więc typowe zimowe warunki zostają w wyniku.</p>
     <p><b>Zakaz palenia węglem:</b> dla każdego sezonu średnia geometryczna wartości skorygowanych o pogodę w listopadzie–marcu i w maju–wrześniu przed nim, oba z pomiarami w co najmniej 80% dni. Średnie okresów z przedziałem t, zmiana po zakazie: test Welcha dla ostatnich dwóch okresów, trend po zakazie: regresja liniowa. Sezony traktowane są jak niezależne, a nadwyżka zawiera też typową zimową pogodę, stąd NO₂ jako punkt odniesienia. Zakaz był ostatnim etapem wieloletniej wymiany pieców, więc porównanie okresów nie oddziela samego zakazu od wcześniejszego programu.</p>
@@ -331,9 +331,9 @@ function renderChips() {
 
 const NS = 'http://www.w3.org/2000/svg';
 function el(tag, attrs, parent) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
-function annualLine(svg, x1, x2, yy, label) {
+function annualLine(svg, x1, x2, yy, label, left) {
   el('line', { x1, x2, y1: yy, y2: yy, stroke: 'var(--limit)', 'stroke-width': 1.5 }, svg);
-  const t = el('text', { x: x2 - 2, y: yy - 5, 'text-anchor': 'end' }, svg); t.textContent = label; t.style.fill = 'var(--limit)';
+  const t = el('text', { x: left ? x1 + 4 : x2 - 2, y: yy - 5, 'text-anchor': left ? 'start' : 'end' }, svg); t.textContent = label; t.style.fill = 'var(--limit)';
   t.style.paintOrder = 'stroke'; t.style.stroke = 'var(--surface)'; t.style.strokeWidth = '3px';
 }
 function niceMax(v) { const steps = [10,20,25,30,40,50,60,80,100,120,150,200,250,300]; return steps.find(s => s >= v) || Math.ceil(v / 50) * 50; }
@@ -679,10 +679,13 @@ function bars(id, key, fmt) {
   const D = DATA[state.pol], ys = yearsOf(state.pol).slice().sort((a, b) => a - b);
   const vals = ys.map(y => D[y][key]);
   const isOver = key.endsWith('over');
+  const topKey = state.norm ? 'w_ntop' : 'ytd_top', incKey = isOver ? key + '_inc' : topKey + '_inc';
+  const tops = ys.map(y => isOver ? null : D[y][topKey]), incs = ys.map(y => D[y][incKey] || null);
+  const extra = [...tops, ...incs.map(c => c && c[1])].filter(v => v != null);
   const W = Math.max(300, box.clientWidth), H = 220, m = { t: 18, r: 4, b: 26, l: 32 };
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const ann = !isOver && LIMIT[state.pol].annual;
-  const ymax = niceMax(Math.max(1, ...vals.filter(v => v != null), isOver && state.pol === 'PM10' ? 35 : 0, ann ? ann.v : 0) * 1.08);
+  const ymax = niceMax(Math.max(1, ...vals.filter(v => v != null), ...extra, isOver && state.pol === 'PM10' ? 35 : 0, ann ? ann.v : 0) * 1.08);
   const y = v => m.t + ih - v / ymax * ih;
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': id === 'c-mean' ? 'Słupki: średnie stężenie w kolejnych latach' : 'Słupki: liczba dni powyżej normy na najgorszej stacji w kolejnych latach' }, box);
   const st = tickStep(ymax);
@@ -701,24 +704,35 @@ function bars(id, key, fmt) {
     if (show) { const t = el('text', { x: x0 + bw / 2, y: H - 8, 'text-anchor': 'middle' }, svg); t.textContent = "'" + String(yr).slice(2); }
     if (v == null) return;
     const top = y(v), base = m.t + ih, r = Math.min(3, bw / 2, base - top);
-    el('path', { d: `M${x0} ${base}V${top + r}Q${x0} ${top} ${x0 + r} ${top}H${x1 - r}Q${x1} ${top} ${x1} ${top + r}V${base}Z`, fill: colorOf(yr) || 'var(--old-b)' }, svg);
-    if (yr === CY) { const t = el('text', { x: x0 + bw / 2, y: top - 5, 'text-anchor': 'middle' }, svg); t.textContent = fmt(v); t.style.fill = 'var(--ink)'; }
+    const inc = incs[i];
+    el('path', { d: `M${x0} ${base}V${top + r}Q${x0} ${top} ${x0 + r} ${top}H${x1 - r}Q${x1} ${top} ${x1} ${top + r}V${base}Z`, fill: colorOf(yr) || 'var(--old-b)', opacity: isOver && inc ? 0.35 : 1 }, svg);
+    if (isOver && inc) el('rect', { x: x0 + 0.5, y: y(inc[1]), width: bw - 1, height: base - y(inc[1]), fill: 'none', stroke: 'var(--ink)', 'stroke-width': 1.25, 'stroke-dasharray': '3 2' }, svg);
+    if (!isOver && tops[i] != null && !inc) el('circle', { cx: x0 + bw / 2, cy: y(tops[i]), r: 3.5, fill: 'var(--ink)', stroke: 'var(--surface)', 'stroke-width': 1.5 }, svg);
+    if (!isOver && inc) el('circle', { cx: x0 + bw / 2, cy: y(inc[1]), r: 3.5, fill: 'var(--surface)', stroke: 'var(--ink)', 'stroke-width': 1.5 }, svg);
+    if (yr === CY) { const t = el('text', { x: x0 + bw / 2, y: Math.min(top, !isOver && tops[i] != null ? y(tops[i]) - 4 : top) - 5, 'text-anchor': 'middle' }, svg); t.textContent = fmt(v); t.style.fill = 'var(--ink)'; }
     const hit = el('rect', { x: m.l + gw * i, y: m.t, width: gw, height: ih, fill: 'transparent' }, svg);
     const sh = ev => { tip.innerHTML = `<div class="d">${yr}, ${PER()}</div><div class="row"><span>${isOver ? 'dni powyżej normy' : 'średnia, µg/m³'}</span><b>${fmt(v)}</b></div>` +
       (isOver ? `<div class="row d"><span>stacja</span><span>${short(D[yr][key + '_st'])}</span></div>` : '') +
+      (!isOver && tops[i] != null ? `<div class="row"><span>najwyższa stacja: ${short(D[yr][topKey + '_st'])}</span><b>${fmt(tops[i])}</b></div>` : '') +
+      (inc ? `<div class="row"><span>${short(inc[0])}, niepełne dane (${Math.round(inc[2] / inc[3] * 100)}% dni)</span><b>${isOver ? 'co najmniej ' : ''}${fmt(inc[1])}</b></div>` : '') +
       `<div class="row d"><span>stacji w roku</span><span>${D[yr].stations.length}</span></div>`;
       tip.hidden = false; const bx = box.getBoundingClientRect(), tw = tip.offsetWidth;
       let left = ev.clientX - bx.left + 12; if (left + tw > bx.width) left = ev.clientX - bx.left - tw - 12;
       tip.style.left = Math.max(0, left) + 'px'; tip.style.top = Math.max(0, ev.clientY - bx.top - 50) + 'px'; };
     hit.addEventListener('pointermove', sh); hit.addEventListener('pointerdown', sh); hit.addEventListener('pointerleave', () => tip.hidden = true);
   });
-  if (ann) { const g = el('g', { 'pointer-events': 'none' }, svg); annualLine(g, m.l, W - m.r, y(ann.v), `${ann.label} (średnia roczna)`); }
+  if (ann) { const g = el('g', { 'pointer-events': 'none' }, svg); annualLine(g, m.l, W - m.r, y(ann.v), `${ann.label} (średnia roczna)`, true); }
 }
 
 function renderYearly() {
   const L = LIMIT[state.pol].v;
-  document.getElementById('h-mean').textContent = `Średnie stężenie ${PN(state.pol)} (indeks miejski), µg/m³`;
-  document.getElementById('h-over').innerHTML = `Dni powyżej ${L} µg/m³ na najgorszej stacji` + (state.pol === 'PM10' ? ` <span class="legend" style="display:inline-flex;margin-left:6px"><span><i class="sw limit"></i>limit UE: 35 dni na stację</span></span>` : '');
+  const anyInc = k => yearsOf(state.pol).some(y => DATA[state.pol][y][k]);
+  const MK = (fill) => `<i class="dot" style="width:8px;height:8px;background:${fill};border:1.5px solid var(--ink)"></i>`;
+  document.getElementById('h-mean').innerHTML = `Średnie stężenie ${PN(state.pol)} (indeks miejski), µg/m³` +
+    ` <span class="legend" style="display:inline-flex;margin-left:6px"><span>${MK('var(--ink)')}najwyższa średnia stacji</span>${anyInc(state.norm ? 'w_ntop_inc' : 'ytd_top_inc') ? `<span>${MK('var(--surface)')}stacja z niepełnymi pomiarami</span>` : ''}</span>`;
+  document.getElementById('h-over').innerHTML = `Dni powyżej ${L} µg/m³ na najgorszej stacji` + ` <span class="legend" style="display:inline-flex;margin-left:6px">` +
+    (state.pol === 'PM10' ? `<span><i class="sw limit"></i>limit UE: 35 dni na stację</span>` : '') +
+    (anyInc(KO() + '_inc') ? `<span><i class="sw" style="height:9px;width:12px;border:1.25px dashed var(--ink)"></i>stacja z niepełnymi pomiarami (co najmniej)</span>` : '') + `</span>`;
   bars('c-mean', KM(), nf); bars('c-over', KO(), v => String(v));
   document.getElementById('h-year').textContent = state.norm ? `Rok po roku: ${PER()}, skorygowane o pogodę` : `Rok po roku: ${PER()}`;
   document.getElementById('s-year').textContent = state.norm
